@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Kaffeemühle – Einrichtung und Bedienung</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+* { box-sizing: border-box; }
+body { font: 10pt/1.42 "Noto Sans", "DejaVu Sans", system-ui, sans-serif; color: #241c16; margin: 0; }
+h1 { font-size: 24pt; margin: 0 0 2mm; color: #3a2a1d; }
+h2 { font-size: 15pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #e0a458; color: #3a2a1d; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 4mm 0 1.5mm; color: #3a2a1d; break-after: avoid; }
+p { margin: 0 0 2mm; }
+.sub { color: #7a6656; font-size: 11pt; margin-bottom: 6mm; }
+section { break-before: page; }
+section.first { break-before: auto; }
+ol, ul { margin: 0 0 2.5mm; padding-left: 5.5mm; }
+li { margin-bottom: 1.2mm; }
+b { color: #1a120c; }
+code, .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 9.5pt; background: #f4ece3; padding: 0 1mm; border-radius: 1mm; }
+.row { display: flex; gap: 6mm; align-items: flex-start; margin-bottom: 4mm; break-inside: avoid; }
+.row .txt { flex: 1; }
+.shots { display: flex; gap: 3mm; }
+.shot { text-align: center; font-size: 8.5pt; color: #7a6656; }
+.shot img { display: block; border-radius: 3mm; border: 1px solid #d9cbbd; margin-bottom: 1mm; }
+.phone img { width: 42mm; }
+.phone.s img { width: 33mm; }
+.disp img { width: 30mm; border: 0; }
+.box { background: #fbf5ee; border: 1px solid #ead9c6; border-left: 4px solid #e0a458; border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 2mm 0 4mm; break-inside: avoid; }
+.warn { border-left-color: #d9534f; background: #fdf1f0; border-color: #f3d2cf; }
+table { border-collapse: collapse; width: 100%; margin: 1mm 0 4mm; break-inside: avoid; }
+td, th { border-bottom: 1px solid #ead9c6; padding: 1.6mm 2mm; vertical-align: top; text-align: left; }
+th { background: #f4ece3; font-size: 9.5pt; }
+td:first-child { white-space: nowrap; font-weight: 600; }
+.parts { display: flex; gap: 4mm; margin: 4mm 0 6mm; }
+.part { flex: 1; background: #fbf5ee; border: 1px solid #ead9c6; border-radius: 2.5mm; padding: 3mm; }
+.part .t { font-weight: 700; font-size: 11.5pt; margin-bottom: 1mm; }
+.toc li { margin-bottom: .8mm; }
+.grid4 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3mm; margin: 2mm 0 4mm; }
+.grid4 .shot img { width: 100%; }
+</style></head><body>
+
+<section class="first">
+  <h1>☕ Kaffeemühle</h1>
+  <div class="sub">Einrichtung von Steckdose und Fernbedienung · Bedienung am Handy und an der Fernbedienung</div>
+
+  <div class="parts">
+    <div class="part"><div class="t">Steckdose</div>Die Mühle hängt an dieser WLAN-Steckdose. Sie schaltet die Mühle genau so lange ein, wie es für die gewählte Menge nötig ist, und liefert auch die Handy-App aus.</div>
+    <div class="part"><div class="t">Fernbedienung</div>Display mit Drehknopf neben der Mühle. Drehen wählt die Menge, Drücken startet. Läuft mit Akku und schläft, wenn sie nicht gebraucht wird.</div>
+    <div class="part"><div class="t">Handy</div>Webseite der Steckdose im Browser. Zum Mahlen und für alle Einstellungen: Mahlgrade, Profile, Presets.</div>
+  </div>
+
+  <div class="box"><b>Wichtig:</b> Steckdose, Fernbedienung und Handy müssen im <b>selben WLAN</b> sein. Bei einem neuen Router oder Umzug zuerst die Steckdose einrichten (Teil 1), dann die Fernbedienung (Teil 2).</div>
+
+  <h3>Inhalt</h3>
+  <ol class="toc">
+    <li>Steckdose einrichten (erstes Mal oder neues WLAN)</li>
+    <li>Fernbedienung einrichten</li>
+    <li>Bedienung an der Fernbedienung</li>
+    <li>Bedienung am Handy</li>
+    <li>Knopf und Lämpchen der Steckdose · Wenn etwas nicht klappt</li>
+  </ol>
+
+  <div class="box warn"><b>Sicherheit:</b> Ein kurzer Druck auf ein Preset (an der Fernbedienung oder am Handy) startet die Mühle sofort.</div>
+</section>
+
+<section>
+  <h2>1 · Steckdose einrichten</h2>
+  <p>So geht es beim ersten Mal, mit einem neuen Router oder nach einem Umzug. Dauer: ca. 5 Minuten.</p>
+
+  <div class="row">
+    <div class="txt">
+      <h3>Hotspot öffnen</h3>
+      <ol>
+        <li>Steckdose einstecken. Ganz neu (noch nie eingerichtet): Der Hotspot ist sofort da.</li>
+        <li>Neues WLAN: <b>Knopf an der Steckdose 5 Sekunden halten</b>. Die <b>blaue Lampe blinkt</b>, der Hotspot bleibt 10 Minuten offen.</li>
+        <li>Am Handy unter WLAN mit <b>„Kaffeemuehle-Setup“</b> verbinden (ohne Passwort).</li>
+        <li>Die Einrichtungsseite geht meist von selbst auf. Wenn nicht: im Browser <span class="mono">http://192.168.4.1</span> öffnen.</li>
+      </ol>
+      <h3>WLAN eintragen</h3>
+      <ol start="5">
+        <li><b>Dein WLAN</b> aus der Liste wählen (das stärkste steht oben).</li>
+        <li><b>Passwort</b> eintippen. „Passwort anzeigen“ hilft gegen Tippfehler.</li>
+        <li><b>Verbinden</b> drücken und ein paar Sekunden warten.</li>
+      </ol>
+    </div>
+    <div class="shots">
+      <div class="shot phone s"><img src="bilder/s1-setup.jpg">Einrichtungsseite</div>
+      <div class="shot phone s"><img src="bilder/s2-setup-pass.jpg">WLAN und Passwort</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="txt">
+      <h3>Fertig</h3>
+      <ol start="8">
+        <li>Die Seite zeigt <b>„Verbunden mit …“</b> und die <b>Adresse</b> der Steckdose, z. B. <span class="mono">http://192.168.1.50</span>. Mit <b>„Adresse kopieren“</b> merken oder abschreiben.</li>
+        <li>Der Hotspot geht nach ein paar Sekunden aus, das Handy wechselt zurück ins eigene WLAN. Die Seite leitet dann von selbst zur Kaffeemühle weiter.</li>
+        <li>Im Browser-Menü <b>„Zum Startbildschirm hinzufügen“</b> wählen. Dann ist die Mühle ein App-Symbol auf dem Handy.</li>
+      </ol>
+      <div class="box">Statt der Adresse geht auf iPhone, Mac und Windows meist auch <span class="mono">http://kaffeemuehle.local</span>. Auf Android klappt das nicht immer, dort die Zahlen-Adresse nehmen.</div>
+      <div class="box"><b>Falsches Passwort?</b> Die Seite sagt „hat nicht geklappt“. Einfach nochmal eingeben, es wird nichts Falsches gespeichert.</div>
+      <div class="box"><b>WLAN wechseln, solange die Steckdose noch im alten WLAN ist:</b> In der App <i>Einstellungen → Gerät &amp; Daten → WLAN wechseln</i>. Klappt das neue nicht, geht sie zurück ins alte.</div>
+    </div>
+    <div class="shots">
+      <div class="shot phone"><img src="bilder/s3-setup-ok.jpg">Verbunden, mit Adresse</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2 · Fernbedienung einrichten</h2>
+  <p>Erst die Steckdose einrichten. Die Fernbedienung braucht <b>dasselbe WLAN</b> und findet die Steckdose darüber. Dauer: ca. 3 Minuten.</p>
+
+  <div class="row">
+    <div class="txt">
+      <h3>Hotspot öffnen</h3>
+      <ol>
+        <li>Schalter an der Fernbedienung auf <b>an</b>.</li>
+        <li>Beim allerersten Start öffnet die Fernbedienung den Hotspot von selbst.</li>
+        <li>Sonst (z. B. neues WLAN): <b>Drehknopf drücken und 5 Sekunden gedrückt halten</b>. Das geht auch direkt beim Aufwecken oder wenn „Fehler“ angezeigt wird.</li>
+        <li>Das Display zeigt <b>„Einrichtung“</b> mit dem WLAN-Namen und der Adresse.</li>
+      </ol>
+    </div>
+    <div class="shots">
+      <div class="shot disp"><img src="bilder/d-einrichtung.jpg">Einrichtung</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="txt">
+      <h3>WLAN eintragen</h3>
+      <ol start="5">
+        <li>Am Handy mit <b>„Kaffeemuehle-Fernbedienung“</b> verbinden (ohne Passwort).</li>
+        <li>Die Seite geht meist von selbst auf. Wenn nicht: im Browser <span class="mono">http://192.168.4.1</span>.</li>
+        <li><b>WLAN</b> wählen (dasselbe wie die Steckdose) und <b>Passwort</b> eintragen.</li>
+        <li><b>Adresse der Steckdose:</b> <span class="mono">kaffeemuehle.local</span> stehen lassen. Findet die Fernbedienung die Steckdose danach nicht, hier die Zahlen-Adresse eintragen, z. B. <span class="mono">192.168.1.50</span>. Sie steht in der App unter <i>Einstellungen → Gerät &amp; Daten</i>.</li>
+        <li><b>Speichern</b>. Die Fernbedienung startet neu, zeigt „Verbinde …“ und dann das zuletzt gewählte Preset.</li>
+      </ol>
+      <div class="box">Das Passwortfeld leer lassen = das bisherige Passwort bleibt (praktisch, wenn nur die Adresse der Steckdose geändert wird).<br>
+      Der Hotspot schließt sich nach 10 Minuten von selbst. Kurz drücken bricht die Einrichtung ab.</div>
+    </div>
+    <div class="shots">
+      <div class="shot phone s"><img src="bilder/k1-portal.jpg">Einrichtungsseite Fernbedienung</div>
+    </div>
+  </div>
+
+  <h3>Wenn die Fernbedienung „Fehler“ zeigt</h3>
+  <div class="row">
+    <div class="txt">
+      <table>
+        <tr><th>Anzeige</th><th>Was tun</th></tr>
+        <tr><td>WLAN … nicht erreichbar</td><td>Passwort falsch oder WLAN zu weit weg. Fernbedienung neu einrichten (5 s halten).</td></tr>
+        <tr><td>Steckdose nicht gefunden</td><td>Steckdose eingesteckt? Sonst beim Einrichten die Zahlen-Adresse statt <span class="mono">kaffeemuehle.local</span> eintragen.</td></tr>
+      </table>
+      <p>Kurz drücken versucht es nochmal.</p>
+    </div>
+    <div class="shots">
+      <div class="shot disp"><img src="bilder/d-fehler-wlan.jpg">WLAN-Fehler</div>
+      <div class="shot disp"><img src="bilder/d-fehler-steckdose.jpg">Steckdose fehlt</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3 · Bedienung an der Fernbedienung</h2>
+
+  <table>
+    <tr><th>Aktion</th><th>Was passiert</th></tr>
+    <tr><td>Drücken</td><td>Weckt die Fernbedienung. Dieser Druck startet nichts. Nach 1–2 Sekunden erscheint das zuletzt gewählte Preset.</td></tr>
+    <tr><td>Drehen</td><td>Blättert durch die Presets. Ganz am Ende steht „Manuell“.</td></tr>
+    <tr><td>Kurz drücken</td><td><b>Mahlt sofort</b> die angezeigte Menge, mit Countdown.</td></tr>
+    <tr><td>Drücken beim Mahlen</td><td>STOPP, die Mühle geht sofort aus.</td></tr>
+    <tr><td>Manuell</td><td>Drücken öffnet die Einstellung. Drehen ändert die markierte Zeile (Profil, Tassen), Drücken geht zur nächsten Zeile, bei „Mahlen“ drücken startet. <b>Lang drücken</b> = zurück zur Liste.</td></tr>
+    <tr><td>5 s halten</td><td>Einrichtung (siehe Teil 2).</td></tr>
+  </table>
+  <p>Nach 20 Sekunden ohne Bedienung geht das Display aus und die Fernbedienung schläft. Nach „Fertig“ schläft sie schon nach 4 Sekunden. Drücken oder Drehen in diesen 4 Sekunden mahlt gleich nochmal dieselbe Menge.</p>
+
+  <div class="grid4">
+    <div class="shot disp"><img src="bilder/d-preset.jpg">Preset wählen</div>
+    <div class="shot disp"><img src="bilder/d-mahlt.jpg">Mahlt, mit Countdown</div>
+    <div class="shot disp"><img src="bilder/d-fertig.jpg">Fertig</div>
+    <div class="shot disp"><img src="bilder/d-manuell.jpg">Manuell</div>
+    <div class="shot disp"><img src="bilder/d-tassen.jpg">Manuell: Tassen</div>
+    <div class="shot disp"><img src="bilder/d-hand.jpg">Steckdose im Hand-Modus</div>
+    <div class="shot disp"><img src="bilder/d-verbinden.jpg">Verbindet</div>
+  </div>
+
+  <h3>Akku</h3>
+  <ul>
+    <li>Oben rechts zeigt das Display den Akkustand. Grün = gut, orange = bald laden, rot = jetzt laden.</li>
+    <li>Laden: ein USB-C-Kabel mit Handy-Ladegerät anstecken. Schalter dabei auf <b>an</b> lassen, sonst lädt er nicht.</li>
+    <li>Der Schalter trennt den Akku ganz. Für lange Pausen ausschalten.</li>
+  </ul>
+  <div class="box">Steht die Steckdose im <b>Hand-Modus</b>, zeigt die Fernbedienung „Von Hand an“ und startet nichts. Ein Druck schaltet die Steckdose dann aus.</div>
+</section>
+
+<section>
+  <h2>4 · Bedienung am Handy</h2>
+  <p>Die App öffnen: Adresse der Steckdose im Browser (oder das Symbol auf dem Startbildschirm). Unten gibt es zwei Bereiche: <b>Mahlen</b> und <b>Einstellungen</b>.</p>
+
+  <div class="row">
+    <div class="txt">
+      <h3>Mahlen</h3>
+      <ol>
+        <li>Ein <b>Preset</b> antippen (z. B. „3 Tassen Filter“) oder <b>Manuell</b> für Profil und Tassen.</li>
+        <li>Unter der Liste steht, was gleich passiert: Gramm, Sekunden, Mahlgrad.</li>
+        <li><b>START</b> drücken. Ein großer Countdown läuft. <b>STOPP</b> bricht sofort ab.</li>
+        <li>Danach kann man das Ergebnis wiegen und eintragen. Das ist freiwillig und macht die Mengen mit der Zeit genauer.</li>
+      </ol>
+      <p><b>Freie Menge</b>: Mahlgrad und Gramm direkt eingeben, ohne Preset.</p>
+      <p>Die Auswahl ist mit der Fernbedienung geteilt. Was man am Handy wählt, zeigt die Fernbedienung beim nächsten Aufwecken.</p>
+    </div>
+    <div class="shots">
+      <div class="shot phone s"><img src="bilder/a-brew.jpg">Mahlen</div>
+      <div class="shot phone s"><img src="bilder/a-run.jpg">Läuft</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="txt">
+      <h3>Einstellungen</h3>
+      <table>
+        <tr><td>Kalibrieren</td><td>Für jeden Mahlgrad ein paar Probeläufe (5, 10, 20 s) wiegen. Daraus berechnet die App, wie lange sie für eine Menge mahlen muss.</td></tr>
+        <tr><td>Profile</td><td>Name, Mahlgrad und Gramm pro Tasse, z. B. „French Press · Coarse · 15 g“.</td></tr>
+        <tr><td>Presets</td><td>Lieblingsmengen mit Symbol: Profil und Tassen. Diese erscheinen auf der Fernbedienung und oben auf „Mahlen“.</td></tr>
+        <tr><td>Protokoll</td><td>Die letzten Mahlvorgänge mit Soll und Ist.</td></tr>
+        <tr><td>Gerät &amp; Daten</td><td>Adresse, WLAN wechseln, Einrichtungs-Hotspot, Backup, Firmware-Update, Werkseinstellungen.</td></tr>
+      </table>
+      <div class="box">Vor größeren Änderungen unter <i>Gerät &amp; Daten</i> ein <b>Backup herunterladen</b>. Darin sind Kalibrierung, Profile und Presets (ohne WLAN-Passwort).</div>
+    </div>
+    <div class="shots">
+      <div class="shot phone s"><img src="bilder/a-menu.jpg">Einstellungen</div>
+      <div class="shot phone s"><img src="bilder/a-set.jpg">Gerät &amp; Daten</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>5 · Knopf und Lämpchen der Steckdose</h2>
+  <table>
+    <tr><th>Knopf / Lampe</th><th>Bedeutung</th></tr>
+    <tr><td>Kurz drücken</td><td>Hand-Modus an/aus. Die Mühle läuft dann mit ihrem eigenen Schalter wie ohne Timer.</td></tr>
+    <tr><td>Drücken beim Mahlen</td><td>STOPP.</td></tr>
+    <tr><td>5 s halten</td><td>Einrichtungs-Hotspot „Kaffeemuehle-Setup“ für 10 Minuten.</td></tr>
+    <tr><td>Rote Lampe an</td><td>Strom zur Mühle ist an (mahlt oder Hand-Modus).</td></tr>
+    <tr><td>Blaue Lampe blinkt</td><td>Hotspot ist offen, Steckdose wartet auf Einrichtung.</td></tr>
+  </table>
+  <p>Nach dem Einstecken, einem Stromausfall oder einem Update ist die Mühle immer <b>aus</b>.</p>
+
+  <h2 style="margin-top:8mm">Wenn etwas nicht klappt</h2>
+  <table>
+    <tr><th>Problem</th><th>Lösung</th></tr>
+    <tr><td>App lädt nicht</td><td>Handy im richtigen WLAN? Zahlen-Adresse statt <span class="mono">kaffeemuehle.local</span> probieren. Adresse vergessen: Knopf an der Steckdose 5 s halten, der Hotspot zeigt sie an.</td></tr>
+    <tr><td>Stromausfall</td><td>Kommt der Router langsamer hoch als die Steckdose, öffnet sie kurz den Hotspot und versucht es dann von selbst wieder. Nichts tun, nach ein paar Minuten ist sie wieder da.</td></tr>
+    <tr><td>Fernbedienung bleibt dunkel</td><td>Schalter an? Akku leer: USB-C-Ladegerät anstecken, kurz warten, dann drücken.</td></tr>
+    <tr><td>Fernbedienung: Fehler</td><td>Siehe Teil 2. Meist hilft: Steckdose einstecken, dann an der Fernbedienung kurz drücken.</td></tr>
+    <tr><td>Menge stimmt nicht</td><td>Ein paar Mal wiegen und eintragen. Bei neuem Mahlgrad oder neuen Bohnen: unter <i>Kalibrieren</i> neu messen.</td></tr>
+  </table>
+</section>
+
+</body></html>

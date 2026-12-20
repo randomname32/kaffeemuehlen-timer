@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1611">
+<title>Kaffeemühle</title>
+<style>
+:root{--bg:#1d1611;--card:#2a211a;--line:#3d3127;--fg:#f3e9df;--mute:#b3a291;--acc:#e0a458;--go:#6fbf73;--stop:#e2574c;--warn:#f0c04a}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:96px}
+header{padding:14px 16px 6px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:20px;margin:0}
+.badge{font-size:12px;padding:3px 8px;border-radius:99px;background:var(--warn);color:#000;font-weight:600}
+.badge.real{background:var(--go)}
+main{padding:0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+select,input{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid var(--line);background:#16110d;color:var(--fg)}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--line);color:var(--fg);cursor:pointer}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.big{font-size:22px;font-weight:700;padding:18px;width:100%}
+.go{background:var(--go);color:#0d1a0e}.stop{background:var(--stop);color:#fff}.acc{background:var(--acc);color:#1d1611}
+.cups{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0}
+.cups button{width:64px;height:64px;font-size:30px;border-radius:50%}
+.cups .n{font-size:52px;font-weight:800;min-width:60px;text-align:center}
+.info{text-align:center;color:var(--mute);margin:6px 0 12px}
+.info b{color:var(--fg);font-size:20px}
+.count{font-size:64px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:500}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute);font-size:13px}
+.err{background:var(--stop);color:#fff;padding:10px 12px;border-radius:10px;margin:10px 0}
+.ok{color:var(--go)}.bad{color:var(--stop)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{flex:1;min-width:60px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#140f0b;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;padding:12px 4px 14px;font-size:17px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .ic{font-size:26px;line-height:1.1}
+nav button.on{color:var(--acc);font-weight:700;background:#1d1611}
+.menu button{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:16px 14px;margin:8px 0;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.menu .ic{font-size:26px;width:34px;text-align:center}.menu b{display:block;font-size:17px}.menu .mute{display:block}
+.menu .chev{margin-left:auto;color:var(--mute);font-size:22px}
+.sub{display:flex;align-items:center;gap:6px;margin:4px 0 2px}.sub button{background:none;color:var(--acc);padding:8px 6px;font-size:16px}
+.sub h2{font-size:18px;margin:0}
+.hidden{display:none}
+.plist{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.plist button{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;background:#16110d;border:2px solid var(--line);border-radius:12px}
+.plist button.on{border-color:var(--acc);background:#2f241b}
+.plist b{display:block;font-size:17px}.plist .mute{display:block}
+img.pix{width:40px;height:40px;image-rendering:pixelated;flex:0 0 auto}
+.icons{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.icons button{padding:6px;background:#16110d;border:2px solid var(--line)}.icons button.on{border-color:var(--acc)}
+.icons img.pix{width:100%;height:auto}
+.bar{height:8px;background:#16110d;border-radius:99px;overflow:hidden;margin:4px 0 12px}
+#barFill{height:100%;width:0;background:var(--acc)}
+.x{background:none;color:var(--mute);padding:4px 8px}
+#notice{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100}
+#notice.hidden{display:none}#notice .card{max-width:420px;width:100%;text-align:center;padding:22px}
+#notice .ico{font-size:56px;line-height:1}#notice h3{font-size:21px;margin:10px 0 6px}
+#notice.good .card{border:2px solid var(--go)}#notice.fail .card{border:2px solid var(--stop)}
+#notice.good h3,#notice.good .ico{color:var(--go)}#notice.fail h3,#notice.fail .ico{color:var(--stop)}
+#notice.ask .card{border:2px solid var(--acc)}#notice.danger .card{border:2px solid var(--stop)}#notice.danger h3{color:var(--stop)}
+#notice .btns{display:flex;gap:10px;margin-top:18px}#notice .btns button{flex:1;padding:14px}
+</style>
+</head>
+<body>
+<header><h1>☕ Kaffeemühle</h1><span id="mode" class="badge">…</span></header>
+<main>
+<div id="error" class="err hidden"></div>
+<div id="notice" class="hidden" onclick="if(event.target===this)dlgDone(false)"><div class="card">
+  <div class="ico" id="nIco"></div><h3 id="nTitle"></h3><div id="nText" class="mute" style="font-size:15px"></div>
+  <input id="nInput" class="hidden" style="margin-top:14px" onkeydown="if(event.key==='Enter')dlgDone(true)">
+  <div class="btns"><button id="nCancel" class="hidden" onclick="dlgDone(false)">Abbrechen</button>
+    <button id="nOk" class="acc" onclick="dlgDone(true)">OK</button></div></div></div>
+
+<!-- aktiver Lauf (alle Tabs) -->
+<div id="running" class="card hidden">
+  <h2 id="runTitle">Mahlt…</h2>
+  <div class="count" id="countdown">0,0</div>
+  <div class="bar"><div id="barFill"></div></div>
+  <div class="info" id="runInfo"></div>
+  <button class="big stop" onclick="stopRun()">STOPP</button>
+</div>
+
+<!-- Wiegen nach einem Lauf -->
+<div id="weigh" class="card hidden">
+  <h2 id="weighTitle">Gewicht eintragen</h2>
+  <div class="mute" id="weighInfo"></div>
+  <label>Waage zeigt (g, mit Behälter)</label>
+  <div class="row"><input id="weighG" type="number" inputmode="decimal" step="0.1" oninput="netInfo()">
+    <button class="acc" style="flex:0 0 auto" onclick="saveWeigh()">Speichern</button>
+    <button class="x" style="flex:0 0 auto" onclick="pending=null;render()">✕</button></div>
+  <div class="info" id="netInfo" style="margin:8px 0 0"></div>
+</div>
+
+<section id="t-brew">
+  <div class="card hidden" id="manualCard" style="border:2px solid var(--warn)">
+    <h2 style="color:var(--warn)">✋ Von Hand eingeschaltet</h2>
+    <div class="mute" style="font-size:15px">Die Mühle hat Strom und läuft mit ihrem eigenen Schalter. Zum Mahlen mit der App die Steckdose ausschalten.</div>
+    <button class="acc" style="width:100%;margin-top:12px" onclick="manualOff()">Steckdose ausschalten</button>
+  </div>
+  <div class="card">
+    <h2>Mahlen</h2>
+    <div id="noProfile" class="mute hidden">Noch kein Profil. Erst einen Mahlgrad kalibrieren, dann unter Einstellungen → Profile eins anlegen.</div>
+    <div id="brewUi">
+      <div id="presetList" class="plist"></div>
+      <div id="manualUi">
+        <select id="profile" onchange="sel.profile=this.value;render();pushSel()"></select>
+        <div class="cups"><button onclick="cups(-1)">−</button><span class="n" id="cupsN">2</span><button onclick="cups(1)">+</button></div>
+      </div>
+      <div class="info" id="brewInfo"></div>
+      <button class="big go" id="brewBtn" onclick="brew()">START</button>
+    </div>
+  </div>
+  <div class="card" id="freeCard">
+    <h2>Freie Menge</h2>
+    <div class="row"><select id="freeGrind" onchange="sel.free=this.value;render()"></select>
+      <input id="freeG" type="number" inputmode="decimal" step="0.5" placeholder="Gramm" oninput="render()"></div>
+    <div class="info" id="freeInfo"></div>
+    <button class="go" style="width:100%" id="freeBtn" onclick="brewFree()">Start</button>
+  </div>
+</section>
+
+<section id="t-cal" class="hidden">
+  <div class="sub"><button onclick="go('menu')">← Einstellungen</button></div>
+  <div class="card">
+    <h2>Mahlgrad</h2>
+    <div class="row"><select id="calGrind" onchange="sel.cal=this.value;render()"></select>
+      <button style="flex:0 0 auto" onclick="newGrind()">+ Neu</button></div>
+    <div id="fitBox" class="info"></div>
+  </div>
+  <div class="card" id="calRunCard">
+    <h2>Messlauf</h2>
+    <label>Leergewicht Behälter (g)</label>
+    <input id="tare" type="number" inputmode="decimal" step="0.1" onchange="saveTare()">
+    <div class="mute" style="margin-top:8px">Trichter gut füllen, leeren Behälter unter den Auswurf. Dann Dauer antippen.
+      Nach dem Lauf einfach eintragen, was die Waage zeigt.</div>
+    <div class="chips" style="margin-top:10px">
+      <button onclick="calRun(5)">5 s</button><button onclick="calRun(10)">10 s</button>
+      <button onclick="calRun(20)">20 s</button></div>
+    <label>Andere Dauer (s)</label>
+    <div class="row"><input id="calSecs" type="number" inputmode="decimal" step="0.5">
+      <button class="go" style="flex:0 0 auto" onclick="calRun(+$('calSecs').value)">Start</button></div>
+  </div>
+  <div class="card">
+    <h2>Messungen</h2>
+    <table><thead><tr><th>Dauer</th><th class="num">Gramm</th><th class="num">Abw.</th><th></th></tr></thead>
+      <tbody id="measTable"></tbody></table>
+    <details style="margin-top:10px"><summary class="mute">Messung von Hand eintragen</summary>
+      <div class="row" style="margin-top:8px"><input id="manT" type="number" step="0.1" placeholder="Sekunden">
+        <input id="manG" type="number" step="0.1" placeholder="g Kaffee (netto)">
+        <button style="flex:0 0 auto" onclick="manualMeas()">+</button></div></details>
+  </div>
+</section>
+
+<section id="t-prof" class="hidden">
+  <div class="sub"><button onclick="go('menu')">← Einstellungen</button></div>
+  <div class="card">
+    <h2 id="profFormTitle">Neues Profil</h2>
+    <label>Name</label><input id="pName" placeholder="z. B. French Press">
+    <label>Mahlgrad</label><select id="pGrind"></select>
+    <label>Gramm pro Tasse</label><input id="pGpc" type="number" inputmode="decimal" step="0.1">
+    <div class="row" style="margin-top:12px"><button class="acc" onclick="saveProfile()">Speichern</button>
+      <button id="pCancel" class="hidden" onclick="editProfile(null)">Abbrechen</button></div>
+  </div>
+  <div class="card"><h2>Profile</h2><table><tbody id="profTable"></tbody></table></div>
+</section>
+
+<section id="t-pre" class="hidden">
+  <div class="sub"><button onclick="go('menu')">← Einstellungen</button></div>
+  <div class="card">
+    <h2 id="psFormTitle">Neues Preset</h2>
+    <label>Name</label><input id="psName" placeholder="z. B. 3 Tassen Filterkaffee" maxlength="30">
+    <label>Symbol</label><div class="icons" id="psIcons"></div>
+    <label>Profil</label><select id="psProfile" onchange="psInfo()"></select>
+    <label>Tassen</label>
+    <div class="cups"><button onclick="psCups(-1)">−</button><span class="n" id="psCupsN">2</span><button onclick="psCups(1)">+</button></div>
+    <div class="info" id="psInfo"></div>
+    <div class="row" style="margin-top:12px"><button class="acc" onclick="savePreset()">Speichern</button>
+      <button id="psCancel" class="hidden" onclick="editPreset(null)">Abbrechen</button></div>
+  </div>
+  <div class="card"><h2>Presets</h2>
+    <div class="mute" style="margin-bottom:8px">Reihenfolge wie auf der Mahlen-Seite und an der Fernbedienung. „Manuell“ kommt immer als letztes.</div>
+    <table><tbody id="psTable"></tbody></table></div>
+</section>
+
+<section id="t-log" class="hidden">
+  <div class="sub"><button onclick="go('menu')">← Einstellungen</button></div>
+  <div class="card"><h2>Protokoll</h2>
+    <div class="mute" id="logStats"></div>
+    <table><thead><tr><th>Zeit</th><th>Was</th><th class="num">Soll</th><th class="num">Ist</th><th class="num">s</th></tr></thead>
+      <tbody id="logTable"></tbody></table></div>
+  <div class="card hidden" id="devLogCard"><h2>Geräte-Log</h2>
+    <div class="row"><select id="devLogLevel" onchange="loadDevLog()"><option value="I">Info</option><option value="D">Debug</option></select>
+      <button onclick="loadDevLog()">Neu laden</button></div>
+    <div class="mute" style="margin:8px 0">Neueste Zeile oben. Nach einem Stromausfall ist das Log leer. <a href="/api/log" download="kaffeemuehle-log.txt" style="color:var(--acc)">Herunterladen</a></div>
+    <pre id="devLog" style="white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.45;margin:0;max-height:60vh;overflow:auto"></pre></div>
+</section>
+
+<section id="t-menu" class="hidden">
+  <div class="menu">
+    <button onclick="go('cal')"><span class="ic">⚖️</span><span><b>Kalibrieren</b><span class="mute">Mahlgrade einmessen, Leergewicht</span></span><span class="chev">›</span></button>
+    <button onclick="go('prof')"><span class="ic">☕</span><span><b>Profile</b><span class="mute">Gramm pro Tasse</span></span><span class="chev">›</span></button>
+    <button onclick="go('pre')"><span class="ic">⭐</span><span><b>Presets</b><span class="mute">Lieblings-Mengen mit Symbol, auch für die Fernbedienung</span></span><span class="chev">›</span></button>
+    <button onclick="go('log')"><span class="ic">📋</span><span><b>Protokoll</b><span class="mute">Letzte Mahlvorgänge</span></span><span class="chev">›</span></button>
+    <button onclick="go('set')"><span class="ic">🔧</span><span><b>Gerät &amp; Daten</b><span class="mute" id="setHint">WLAN, Backup, Firmware-Update</span></span><span class="chev">›</span></button>
+  </div>
+</section>
+
+<section id="t-set" class="hidden">
+  <div class="sub"><button onclick="go('menu')">← Einstellungen</button></div>
+  <div class="card hidden" id="devCard"><h2>Gerät</h2>
+    <div id="devInfo" class="mute"></div>
+    <details id="wifiBox" style="margin-top:10px" ontoggle="if(this.open)wifiScan()"><summary>WLAN wechseln</summary>
+      <select id="wSsid" style="margin-top:8px" onchange="$('wOther').classList.toggle('hidden', this.value !== '*')"></select>
+      <input id="wOther" class="hidden" placeholder="Name des WLANs" style="margin-top:8px">
+      <input id="wPass" type="password" placeholder="WLAN-Passwort" style="margin-top:8px" autocomplete="off">
+      <button class="acc" style="width:100%;margin-top:8px" onclick="wifiChange()">Wechseln</button>
+      <div id="wMsg" class="mute" style="margin-top:8px"></div>
+    </details>
+    <button style="width:100%;margin-top:10px" onclick="openHotspot()">Einrichtungs-Hotspot öffnen</button>
+    <div class="mute" style="margin-top:8px">Öffnet 10 Minuten lang das WLAN „Kaffeemuehle-Setup“. Gleiches passiert, wenn du den Knopf am Gerät 5 Sekunden hältst.</div>
+    <div id="updInfo" class="mute" style="margin-top:8px"></div>
+  </div>
+  <div class="card"><h2>Daten</h2>
+    <div class="mute">Kalibrierung, Profile, Leergewicht und Protokoll. Das WLAN-Passwort ist nicht dabei.</div>
+    <a id="backupLink" href="/api/export" download="kaffeemuehle-backup.json"><button style="width:100%;margin-top:10px">Backup herunterladen</button></a>
+    <button style="width:100%;margin-top:8px" onclick="$('restoreFile').click()">Backup wiederherstellen …</button>
+    <input id="restoreFile" type="file" accept=".json,application/json" class="hidden" onchange="restoreBackup(this)">
+    <div id="dataMsg" class="mute" style="margin-top:8px"></div>
+    <button id="resetBtn" class="stop hidden" style="width:100%;margin-top:14px" onclick="factoryReset()">Auf Werkseinstellungen zurücksetzen</button>
+  </div>
+  <div class="card" id="modeCard"><h2>Modus</h2>
+    <div id="modeText" class="mute"></div>
+    <button id="modeBtn" style="width:100%;margin-top:10px" onclick="toggleDry()"></button></div>
+  <div class="card" id="plugCard"><h2>Steckdose</h2>
+    <label>IP-Adresse (Tasmota)</label>
+    <div class="row"><input id="ip"><button style="flex:0 0 auto" onclick="saveIp()">Speichern</button></div>
+    <div class="row" style="margin-top:10px"><button onclick="checkPlug()">Zustand prüfen</button>
+      <button onclick="setupPlug()">Für Mühle einrichten</button></div>
+    <div id="plugInfo" class="mute" style="margin-top:8px"></div>
+    <div class="mute" style="margin-top:8px">„Für Mühle einrichten“ setzt PowerOnState 0: Nach einem Stromausfall bleibt die Mühle aus.</div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-t="brew" class="on" onclick="go('brew')"><span class="ic">☕</span>Mahlen</button>
+  <button data-t="menu" onclick="go('menu')"><span class="ic">⚙</span>Einstellungen</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fN = (x, n) => x == null ? '–' : (Math.abs(x) < 0.5 * 10 ** -n ? 0 : +x).toFixed(n).replace('.', ',');
+const f1 = x => fN(x, 1);
+let S = null, cupsN = null, pending = null, editId = null, wasActive = null;
+let selSeq = null, selTimer = null;   // Auswahl wird mit der Fernbedienung geteilt (über die Steckdose)
+let clock = {id: null, end: 0, total: 1}, raf = null;
+const clockLeft = () => Math.max(0, (clock.end - performance.now()) / 1000);
+function tick() {
+  const left = clockLeft();
+  $('countdown').textContent = f1(Math.ceil(left * 10) / 10);
+  $('barFill').style.width = (100 * (1 - left / clock.total)).toFixed(1) + '%';
+  cancelAnimationFrame(raf);
+  if (left > 0) raf = requestAnimationFrame(tick); else render();   // fertig → Wiegen anzeigen
+}
+const sel = {cal: null, free: null, profile: null, preset: undefined};   // preset: id, null = Manuell
+
+// Symbole (24 × 24) – dieselben wie auf der Fernbedienung. Erzeugt aus fernbedienung/display/icons.txt (display/build.py).
+/*ICONS*/const ICONS = {"frenchpress":{"name":"French Press","rows":["..........####..........","..........####..........","...........##...........","...........##...........","...################.....","...#...............#....","...################.....","...#..............#.....","...#..............#.###.","...#..............####.#","...#..............#....#","...#.############.#....#","...#.#.#.#.#.#.#..#....#","...#..............#....#","...#..............#....#","...#..............#...#.","...#..............####..","...#..............#.....","...#..............#.....","...#..............#.....","...################.....","..##################....","..##..............##....","........................"]},"filter":{"name":"Filtermaschine","rows":["........................","........................","........................",".####################...",".#..................#...",".#.####################.",".#.#..................#.",".#..#................#..",".#...#..............#...",".#....#............#....",".#.....#..........#.....",".#......####..####......",".#.........#..#.........",".#......................",".#....#############.....",".#....#...........###...",".#....#...........#..#..",".#....#...........#..#..",".#....#############..#..",".#....#...........#..#..",".#....#...........###...",".#....#...........#.....",".#.....###########......",".#......................"]},"handfilter":{"name":"Handfilter","rows":["........................","..####################..","...#................#...","...#................#...","....#..............#....","....#..............#....",".....#............#.....",".....#............#.....","......#..........#......","......#..........#......","...################.....",".......#.......#........",".......#########........","........................","....##############......","....#............#####..","....#............#...#..","....#............#...#..","....#............#...#..","....#............#####..",".....#..........#.......","......##########........","...################.....","........................"]},"espresso":{"name":"Espresso","rows":["........................","........................","........#...#...........",".......#...#............","........#...#...........",".........#...#..........","........#...#...........","........................","........................",".....############.......",".....#..........####....",".....#..........#..#....",".....#..........#..#....",".....#..........#..#....","......#........####.....","......#........#........",".......#......#.........","........######..........","........................","..##################....","...################.....","........................","........................","........................"]},"tasse":{"name":"Tasse","rows":["........................","........#...#...#.......",".......#...#...#........","........#...#...#.......",".........#...#...#......","........#...#...#.......","........................","...################.....","...#..............#.....","...#..............####..","...#..............#..##.","...#..............#...#.","...#..............#...#.","...#..............#...#.","...#..............#..##.","...#..............####..","...#..............#.....","....#............#......","....#............#......",".....############.......","........................",".###################....","..#################.....","........................"]},"moka":{"name":"Mokkakanne","rows":["...........#............",".........#####..........",".......#########........","......###########.......","......#.........#...###.",".....#...........#.#..#.",".....#...........##...#.","....#.............#..#..","....#.............#.#...","....###############.....",".....#...........#......","......#.........#.......",".......#########........",".......#########........","......#.........#.......",".....#...........#......",".....#...........#......","....#.............#.....","....#.............#.....","...#...............#....","...#...............#....","...#################....","..###################...","........................"]},"aeropress":{"name":"AeroPress","rows":["........................",".......##########.......",".......##########.......",".........######.........",".........#....#.........","........##########......","........#........#......","........#........#......","........#.#####..#......","........#........#......","........#.#####..#......","........#........#......","........#.#####..#......","........#........#......","........#........#......",".....################...",".....#..............#...",".....################...",".......#..........#.....",".......#..........#.....",".......#..........#.....",".......#..........#.....",".......############.....","........................"]},"kanne":{"name":"Kanne","rows":["........................",".......##########.......","......#..........#......","......############......",".......#........#.......","......#..........#......",".....#............###...","....#.............#..#..","....#.............#...#.","...#..............#...#.","...#..............#...#.","...#..............#...#.","...#..............#...#.","...#..............#...#.","...#..............#..#..","...#..............#.#...","...#..............##....","...#..............#.....","....#............#......","....#............#......",".....############.......","........................","........................","........................"]},"bohne":{"name":"Bohne","rows":["........................","............######......","..........###....##.....",".........##........#....","........##.........##...",".......##......#....#...","......##......##....#...",".....##......##.....#...",".....#......##......#...","....##.....##.......#...","....#......#........#...","....#.....##.......##...","....#.....#........#....","....#....##.......##....","....#....#.......##.....","....#...##......##......","....#...#......##.......","....##.##.....##........",".....####....##.........","......##...###..........",".......#####............","........................","........................","........................"]},"manuell":{"name":"Manuell","rows":["........................","........................","....#.........#.........","....#.........#.....#...","....#.........#.....#...","...###........#.....#...","..#####.......#.....#...","..#####.......#.....#...","...###........#.....#...","....#.........#....###..","....#.........#...#####.","....#........###..#####.","....#.......#####..###..","....#.......#####...#...","....#........###....#...","....#.........#.....#...","....#.........#.....#...","....#.........#.....#...","....#.........#.....#...","....#.........#.....#...","....#.........#.....#...","........................","........................","........................"]}};/*/ICONS*/
+const iconCache = {};
+function iconUrl(key) {
+  if (iconCache[key]) return iconCache[key];
+  const ic = ICONS[key] || ICONS.tasse; if (!ic) return '';
+  const c = document.createElement('canvas'); c.width = c.height = 24;
+  const x = c.getContext('2d'); x.fillStyle = '#f3e9df';
+  ic.rows.forEach((r, j) => { for (let i = 0; i < 24; i++) if (r[i] === '#') x.fillRect(i, j, 1, 1); });
+  return iconCache[key] = c.toDataURL();
+}
+const iconImg = key => `<img class="pix" alt="" src="${iconUrl(key)}">`;
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) { showErr(j.error || r.status); throw new Error(j.error); }
+  showErr(null);
+  return j;
+}
+function showErr(m) { $('error').textContent = m || ''; $('error').classList.toggle('hidden', !m); }
+async function refresh() { try { S = await api('/api/state'); render(); } catch (e) {} }
+async function post(path, body) { const j = await api(path, body); if (j.config) { S = j; render(); } else refresh(); return j; }
+
+// Seiten: Mahlen | Einstellungen (Menü) → Kalibrieren, Profile, Protokoll, Gerät & Daten.
+// Über #hash, damit die Zurück-Taste des Handys eine Ebene zurück geht.
+const PAGES = ['brew', 'menu', 'cal', 'prof', 'pre', 'log', 'set'];
+function go(t) { if (('#' + t) !== location.hash) location.hash = t === 'brew' ? '' : t; else showPage(); }
+let devLogLoaded = false;
+async function loadDevLog() {
+  if (!S || !S.device) return;
+  devLogLoaded = true;
+  let txt;
+  try { txt = await (await fetch('/api/log', {cache: 'no-store'})).text(); } catch (e) { $('devLog').textContent = 'Log nicht erreichbar.'; return; }
+  const debug = $('devLogLevel').value === 'D';
+  const lines = txt.split('\n').filter(l => l && (l[0] === '#' || l[0] === 'I' || (debug && l[0] === 'D')));
+  const head = lines.filter(l => l[0] === '#'), body = lines.filter(l => l[0] !== '#').reverse();
+  $('devLog').innerHTML = head.map(l => `<span class="mute">${esc(l.slice(2))}</span>`).concat(
+    body.map(l => l[0] === 'D' ? `<span class="mute">${esc(l.slice(2))}</span>` : esc(l.slice(2)))).join('\n') || 'Noch keine Einträge.';
+}
+// Hand-Modus (Knopf an der Steckdose): beim Öffnen bzw. sobald er auftaucht einmal erklären
+let manualSeen = false;
+async function manualDialog() {
+  if (await dialog({icon: '✋', title: 'Steckdose ist von Hand eingeschaltet',
+      html: 'Jemand hat den Knopf an der Steckdose gedrückt. Die Mühle hat jetzt dauerhaft Strom und lässt sich wie gewohnt mit ihrem eigenen Schalter bedienen.<br><br>Zum Mahlen mit der App muss die Steckdose erst wieder aus sein. Das geht hier oder mit einem kurzen Druck auf den Knopf.',
+      ok: 'Steckdose ausschalten', cancel: 'So lassen'})) manualOff();
+}
+async function manualOff() { await post('/api/manual', {}); }
+
+// „wiegen“ im Protokoll: zur passenden Seite und zum Formular
+function weighLater(r) {
+  pending = r; go(r.kind === 'cal' ? 'cal' : 'brew'); render();
+  setTimeout(() => { $('weigh').scrollIntoView({block: 'center'}); $('weighG').focus(); }, 150);
+}
+function showPage() {
+  const t = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'brew';
+  if (t === 'log') loadDevLog();
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('hidden', s.id !== 't-' + t));
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.t === (t === 'brew' ? 'brew' : 'menu')));
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', showPage); showPage();
+
+const grind = id => S.grinds.find(g => g.id === id);
+function secsFor(g, grams) { const f = g && g.fit; return f && f.b > 0 ? (grams - f.a) / f.b : null; }
+function fillSelect(el, items, cur, label) {
+  const v = cur ?? el.value;
+  el.innerHTML = items.map(i => `<option value="${i.id}">${esc(label(i))}</option>`).join('');
+  if (items.some(i => i.id === v)) el.value = v;
+}
+
+function render() {
+  if (!S) return;
+  const dry = S.config.dry_run;
+  $('mode').textContent = dry ? 'TROCKENMODUS' : 'ECHT';
+  $('mode').className = 'badge' + (dry ? '' : ' real');
+  // Eigene Steckdose: hängt immer an der Mühle, kein Trockenmodus
+  const ownPlug = !!(S.device && S.device.local);
+  $('mode').classList.toggle('hidden', ownPlug);
+  $('modeCard').classList.toggle('hidden', ownPlug);
+  $('resetBtn').classList.toggle('hidden', !S.device);
+  const act = S.active;
+  // Die echte Zeit zählt die Steckdose. Hier läuft nur eine Anzeige mit lokaler Uhr,
+  // einmal pro Lauf mit dem Server abgeglichen (und bei Abbruch).
+  if (act && !act.aborted && (act.id !== clock.id || act.remaining < clockLeft() - 0.5))
+    clock = {id: act.id, end: performance.now() + act.remaining * 1000, total: act.seconds};
+  if (act && act.aborted && act.id === clock.id) clock.end = 0;
+  if (!act && clock.id && clockLeft() > 0.5) clock.end = 0;   // Server kennt den Lauf nicht mehr
+  const busy = !!act && clockLeft() > 0;
+
+  // laufender Vorgang
+  $('running').classList.toggle('hidden', !busy);
+  if (busy) {
+    $('runTitle').textContent = (act.kind === 'cal' ? 'Messlauf' : act.preset ? act.preset : 'Mahlt') + (act.dry_run ? ' (simuliert)' : '');
+    tick();
+    $('runInfo').textContent = `${act.grind} · ${f1(act.seconds)} s` + (act.target_g ? ` · ${f1(act.target_g)} g` : '');
+  }
+  if (wasActive && !busy && !(act && act.aborted)) pending = wasActive;        // Lauf gerade fertig → wiegen
+  wasActive = busy ? act : null;
+  const showW = pending && !busy;
+  $('weigh').classList.toggle('hidden', !showW);
+  // Messlauf: auf der Kalibrier-Seite direkt unter dem Messlauf. Alltag: ganz unten auf „Mahlen“.
+  if (pending) {
+    const home = pending.kind === 'cal' ? $('calRunCard') : $('freeCard');
+    if (home.nextElementSibling !== $('weigh')) home.after($('weigh'));
+  }
+  if (showW) {
+    $('weighTitle').textContent = pending.kind === 'cal' ? 'Messlauf wiegen' : 'Ergebnis wiegen (optional)';
+    $('weighInfo').textContent = `${pending.grind} · ${f1(pending.seconds)} s` + (pending.target_g ? ` · Soll ${f1(pending.target_g)} g` : '');
+    netInfo();
+  }
+  const man = !!(S.device && S.device.manual);
+  $('manualCard').classList.toggle('hidden', !man);
+  document.querySelectorAll('.go').forEach(b => b.disabled = busy || man || S.lock_remaining > 0);
+  if (man && !manualSeen) { manualSeen = true; manualDialog(); }
+  if (!man) manualSeen = false;
+
+  // Auswahl von woanders (Fernbedienung oder anderes Handy) übernehmen, außer wir senden gerade selbst
+  if (S.sel_seq != null && S.sel_seq !== selSeq && !selTimer) {
+    selSeq = S.sel_seq;
+    sel.preset = S.last.preset_id ?? null;
+    if (S.last.profile_id) sel.profile = S.last.profile_id;
+    if (S.last.cups) cupsN = S.last.cups;
+  }
+  const presets = S.presets || [];
+  if (sel.preset === undefined) sel.preset = S.last.preset_id ?? null;
+  if (sel.preset && !presets.some(x => x.id === sel.preset)) sel.preset = null;
+
+  // Selects
+  const cal = S.grinds.filter(g => g.fit.b > 0);
+  fillSelect($('profile'), S.profiles, sel.profile ?? S.last.profile_id, p => `${p.name} – ${grind(p.grind_id)?.name ?? '?'}`);
+  sel.profile = $('profile').value || null;
+  fillSelect($('calGrind'), S.grinds, sel.cal, g => g.name); sel.cal = $('calGrind').value || null;
+  fillSelect($('freeGrind'), cal, sel.free, g => g.name); sel.free = $('freeGrind').value || null;
+  if (!editId) fillSelect($('pGrind'), S.grinds, null, g => g.name + (g.fit.b > 0 ? '' : ' (nicht kalibriert)'));
+  if (cupsN == null) cupsN = S.last.cups || 2;
+
+  // Mahlen
+  $('noProfile').classList.toggle('hidden', S.profiles.length > 0);
+  $('brewUi').classList.toggle('hidden', !S.profiles.length);
+  $('cupsN').textContent = cupsN;
+  // Presets + Manuell
+  const pv = (prof, n) => { const g = prof && grind(prof.grind_id), grams = prof ? n * prof.grams_per_cup : 0; return {g, grams, s: prof ? secsFor(g, grams) : null}; };
+  $('presetList').innerHTML = !presets.length ? '' : presets.map(x => {
+    const prof = S.profiles.find(p => p.id === x.profile_id), v = pv(prof, x.cups);
+    return `<button class="${sel.preset === x.id ? 'on' : ''}" onclick="pickPreset('${x.id}')">${iconImg(x.icon)}<span><b>${esc(x.name)}</b>` +
+      `<span class="mute">${f1(v.grams)} g · ${v.s == null ? 'nicht kalibriert' : f1(v.s) + ' s'} · ${esc(prof?.name)} ${esc(v.g?.name)}</span></span></button>`;
+  }).join('') + `<button class="${sel.preset ? '' : 'on'}" onclick="pickPreset('')">${iconImg('manuell')}<span><b>Manuell</b>` +
+    `<span class="mute">Profil und Tassen selbst wählen</span></span></button>`;
+  $('manualUi').classList.toggle('hidden', !!sel.preset);
+  const ps = presets.find(x => x.id === sel.preset);
+  const p = ps ? S.profiles.find(x => x.id === ps.profile_id) : S.profiles.find(x => x.id === sel.profile);
+  const n = ps ? ps.cups : cupsN;
+  if (p) {
+    const {g, grams, s} = pv(p, n);
+    $('brewInfo').innerHTML = s == null ? `<b>${f1(grams)} g</b><br>Mahlgrad „${esc(g?.name)}“ ist nicht kalibriert`
+      : `<b>${f1(grams)} g</b> · ${f1(s)} s<br>${ps ? n + (n === 1 ? ' Tasse' : ' Tassen') + ' · ' : ''}${f1(p.grams_per_cup)} g/Tasse · ${esc(g.name)}`;
+    $('brewBtn').disabled ||= s == null;
+  }
+  const fg = grind(sel.free), fG = +$('freeG').value, fs = fg && fG ? secsFor(fg, fG) : null;
+  $('freeInfo').textContent = !cal.length ? 'Noch kein kalibrierter Mahlgrad.' : fs != null ? `${f1(fs)} s` : '';
+  $('freeBtn').disabled ||= fs == null;
+
+  // Kalibrieren
+  const cg = grind(sel.cal);
+  $('calRunCard').classList.toggle('hidden', !cg);
+  if (!cg) { $('fitBox').textContent = 'Lege zuerst einen Mahlgrad an (z. B. „Stufe 14“).'; $('measTable').innerHTML = ''; }
+  else {
+    const f = cg.fit;
+    $('fitBox').innerHTML = f.b == null ? 'Noch keine Messung.' :
+      `<b>${fN(f.b, 2)} g/s</b> · Anlauf ${f.a >= 0 ? '+' : ''}${f1(f.a)} g<br>` +
+      (f.rough ? 'Grobe Schätzung. Mindestens 3 Läufe mit verschiedener Dauer machen.' :
+        `Streuung ±${f1(f.rmse)} g bei ${f.n} Messungen` + (f.rmse > 1.0 ? ' – <span class="bad">rot markierte Ausreißer prüfen</span>' : ' <span class="ok">✓</span>')) +
+        '<br><span class="mute">☕ = gewogener Alltags-Mahlvorgang</span>';
+    $('measTable').innerHTML = cg.measurements.map((m, i) =>
+      `<tr><td>${f1(m.t)} s${m.source === 'brew' ? ' <span class="mute" title="aus dem Alltag">☕</span>' : ''}</td><td class="num">${f1(m.grams)}</td><td class="num ${Math.abs(f.resid[i]) > 1.5 ? 'bad' : ''}">${f.resid[i] > 0 ? '+' : ''}${f1(f.resid[i])}</td>` +
+      `<td class="num"><button class="x" onclick="delMeas(${i})">✕</button></td></tr>`).join('');
+  }
+
+  // Profile
+  $('profTable').innerHTML = S.profiles.map(p => `<tr><td>${esc(p.name)}<div class="mute">${esc(grind(p.grind_id)?.name)} · ${f1(p.grams_per_cup)} g/Tasse</div></td>` +
+    `<td class="num"><button class="x" onclick="editProfile('${p.id}')">✎</button><button class="x" onclick="delProfile('${p.id}')">✕</button></td></tr>`).join('')
+    || '<tr><td class="mute">Noch keine Profile.</td></tr>';
+
+  // Presets (Einstellungen)
+  $('psTable').innerHTML = presets.map((x, i) => {
+    const prof = S.profiles.find(p => p.id === x.profile_id);
+    return `<tr><td style="width:44px">${iconImg(x.icon)}</td><td>${esc(x.name)}<div class="mute">${esc(prof?.name ?? '?')} × ${x.cups}</div></td>` +
+      `<td class="num" style="white-space:nowrap"><button class="x" ${i ? '' : 'disabled'} onclick="movePreset('${x.id}',-1)">▲</button>` +
+      `<button class="x" ${i < presets.length - 1 ? '' : 'disabled'} onclick="movePreset('${x.id}',1)">▼</button>` +
+      `<button class="x" onclick="editPreset('${x.id}')">✎</button><button class="x" onclick="delPreset('${x.id}')">✕</button></td></tr>`;
+  }).join('') || '<tr><td class="mute">Noch keine Presets.</td></tr>';
+  if (!psEdit) fillSelect($('psProfile'), S.profiles, null, p => `${p.name} – ${grind(p.grind_id)?.name ?? '?'}`);
+  renderPsIcons(); psInfo();
+
+  // Protokoll
+  const brews = S.runs.filter(r => r.kind === 'brew' && r.actual_g != null && r.target_g && !r.dry_run && !r.aborted);
+  if (brews.length) {
+    const d = brews.map(r => r.actual_g - r.target_g), mean = d.reduce((a, b) => a + b, 0) / d.length;
+    const max = Math.max(...d.map(Math.abs));
+    $('logStats').textContent = `${brews.length} gewogene Mahlvorgänge: im Schnitt ${mean >= 0 ? '+' : ''}${f1(mean)} g, größte Abweichung ${f1(max)} g`;
+  } else $('logStats').textContent = '';
+  $('logTable').innerHTML = S.runs.map(r => {
+    const what = (r.kind === 'cal' ? 'Messung' : r.preset ? esc(r.preset) : (r.profile ?? 'frei') + (r.cups ? ` ×${r.cups}` : '')) + ` · ${esc(r.grind)}` +
+      (r.dry_run ? ' <span class="mute">(sim)</span>' : '') + (r.aborted ? ' <span class="bad">abgebr.</span>' : '');
+    const ist = r.actual_g != null ? f1(r.actual_g) : `<button class="x" onclick='weighLater(${JSON.stringify(r).replace(/'/g, "&#39;")})'>wiegen</button>`;
+    return `<tr><td class="mute">${r.date.slice(5, 16)}</td><td>${what}</td><td class="num">${r.target_g ? f1(r.target_g) : ''}</td><td class="num">${ist}</td><td class="num">${f1(r.seconds)}</td></tr>`;
+  }).join('');
+
+  // Einstellungen
+  $('modeText').innerHTML = dry ? 'Trockenmodus: Die App <b>schaltet nichts</b>. Die Läufe werden nur simuliert.'
+    : '<b>Echt:</b> Die App schaltet die Steckdose. Vor jedem Start prüft sie, ob die Steckdose aus ist.';
+  $('modeBtn').textContent = dry ? 'Echtbetrieb einschalten' : 'Zurück in den Trockenmodus';
+  $('modeBtn').className = dry ? 'stop' : '';
+  if (document.activeElement !== $('ip')) $('ip').value = S.config.plug_ip;
+  const dev = S.device;
+  $('devLogCard').classList.toggle('hidden', !dev);
+  if (dev && !devLogLoaded && location.hash === '#log') loadDevLog();
+  $('setHint').textContent = dev ? 'WLAN, Backup, Firmware-Update' : 'Steckdose, Backup';
+  $('devCard').classList.toggle('hidden', !dev);
+  $('plugCard').classList.toggle('hidden', !!(dev && dev.local));
+  if (dev) {
+    $('devInfo').innerHTML = `${esc(dev.name)} · Firmware ${esc(dev.fw)}<br>WLAN „${esc(dev.ssid)}“, Adresse <b>http://${esc(dev.ip)}</b>` +
+      (dev.portal ? '<br><span class="ok">Einrichtungs-Hotspot ist offen.</span>' : '');
+    $('updInfo').innerHTML = '<a href="/update" style="color:var(--acc)">Firmware-Update</a>';
+  }
+  if (document.activeElement !== $('tare')) $('tare').value = S.config.tare_g || '';
+}
+
+function cups(d) { cupsN = Math.min(8, Math.max(1, cupsN + d)); render(); pushSel(); }
+function pushSel() {
+  clearTimeout(selTimer);
+  selTimer = setTimeout(async () => {
+    try { const j = await api('/api/select', {preset_id: sel.preset || null, profile_id: sel.profile, cups: cupsN}); selSeq = S.sel_seq = j.sel_seq; S.last = j.last; } catch (e) {}
+    selTimer = null;
+  }, 400);
+}
+async function start(body) { const j = await post('/api/run', body); pending = null; wasActive = j.run; S.active = {...j.run, remaining: j.run.end_ts - j.run.start_ts}; render(); fast(); }
+function pickPreset(id) { sel.preset = id || null; render(); pushSel(); }
+function brew() {
+  if (sel.preset) return start({kind: 'brew', preset_id: sel.preset});
+  const p = S.profiles.find(x => x.id === sel.profile); start({kind: 'brew', profile_id: p.id, grind_id: p.grind_id, cups: cupsN});
+}
+function brewFree() { start({kind: 'brew', grind_id: sel.free, grams: +$('freeG').value}); }
+function calRun(s) { if (s > 0) start({kind: 'cal', grind_id: sel.cal, seconds: s}); }
+async function stopRun() { await post('/api/stop', {}); }
+
+const num = v => parseFloat(String(v).replace(',', '.'));
+function netInfo() {
+  const raw = num($('weighG').value), tare = S.config.tare_g || 0;
+  $('netInfo').innerHTML = !tare ? 'Kein Leergewicht eingetragen (Kalibrieren). Der Wert zählt so, wie er ist.'
+    : raw >= 0 ? `${f1(raw)} − Behälter ${f1(tare)} = <b>${f1(raw - tare)} g Kaffee</b>` : `Behälter ${f1(tare)} g wird abgezogen`;
+}
+async function saveTare() { await post('/api/config', {tare_g: num($('tare').value) || 0}); }
+async function saveWeigh() {
+  const raw = num($('weighG').value), tare = S.config.tare_g || 0, g = Math.round((raw - tare) * 10) / 10;
+  if (!(raw >= 0)) return showErr('Gewicht eingeben');
+  if (g < 0) return showErr(`Die Waage zeigt weniger als das Leergewicht (${f1(tare)} g).`);
+  if (pending.kind === 'cal') await post('/api/measurement', {grind_id: pending.grind_id, t: pending.seconds, grams: g, scale_g: raw, tare_g: tare, run_id: pending.id});
+  else await post('/api/weigh', {run_id: pending.id, grams: g, scale_g: raw, tare_g: tare});
+  pending = null; $('weighG').value = ''; render();
+}
+async function newGrind() {
+  const n = await dialog({icon: '⚖️', title: 'Neuer Mahlgrad', html: 'Wie heißt die Einstellung an der Mühle? Zum Beispiel „Stufe 14“ oder „Filter fein“.',
+                          ok: 'Anlegen', cancel: 'Abbrechen', input: 'Name'});
+  if (n && n.trim()) { await post('/api/grind', {name: n}); sel.cal = S.grinds[S.grinds.length - 1].id; render(); }
+}
+async function delMeas(i) {
+  const m = grind(sel.cal)?.measurements?.[i];
+  if (await ask('Messung löschen?', m ? `${f1(m.t)} s → ${f1(m.grams)} g` : '', 'Löschen', {kind: 'danger', icon: '🗑️'})) await post('/api/measurement', {grind_id: sel.cal, delete: i});
+}
+async function manualMeas() {
+  const t = +$('manT').value, g = +$('manG').value;
+  if (t > 0 && g > 0) { await post('/api/measurement', {grind_id: sel.cal, t, grams: g}); $('manT').value = $('manG').value = ''; }
+}
+function editProfile(id) {
+  editId = id; const p = S.profiles.find(x => x.id === id);
+  $('profFormTitle').textContent = p ? 'Profil bearbeiten' : 'Neues Profil';
+  $('pCancel').classList.toggle('hidden', !p);
+  $('pName').value = p?.name ?? ''; $('pGpc').value = p?.grams_per_cup ?? '';
+  fillSelect($('pGrind'), S.grinds, p?.grind_id, g => g.name);
+}
+async function saveProfile() {
+  const body = {id: editId, name: $('pName').value, grind_id: $('pGrind').value, grams_per_cup: parseFloat($('pGpc').value.replace(',', '.'))};
+  if (!body.name.trim() || !body.grind_id || !(body.grams_per_cup > 0)) return showErr('Name, Mahlgrad und Gramm pro Tasse ausfüllen');
+  await post('/api/profile', body); editProfile(null);
+}
+// Presets bearbeiten
+let psEdit = null, psIcon = 'tasse', psN = 2;
+function renderPsIcons() {
+  $('psIcons').innerHTML = Object.keys(ICONS).filter(k => k !== 'manuell').map(k =>
+    `<button class="${k === psIcon ? 'on' : ''}" title="${esc(ICONS[k].name)}" onclick="psIcon='${k}';renderPsIcons()">${iconImg(k)}</button>`).join('');
+}
+function psCups(d) { psN = Math.min(8, Math.max(1, psN + d)); psInfo(); }
+function psInfo() {
+  if (!S) return;
+  $('psCupsN').textContent = psN;
+  const p = S.profiles.find(x => x.id === $('psProfile').value);
+  if (!p) { $('psInfo').textContent = S.profiles.length ? '' : 'Erst unter Einstellungen → Profile ein Profil anlegen.'; return; }
+  const g = grind(p.grind_id), grams = psN * p.grams_per_cup, s = secsFor(g, grams);
+  $('psInfo').innerHTML = `<b>${f1(grams)} g</b>` + (s == null ? ' · nicht kalibriert' : ` · ${f1(s)} s`);
+}
+function editPreset(id) {
+  psEdit = id; const x = (S.presets || []).find(p => p.id === id);
+  $('psFormTitle').textContent = x ? 'Preset bearbeiten' : 'Neues Preset';
+  $('psCancel').classList.toggle('hidden', !x);
+  $('psName').value = x?.name ?? ''; psIcon = x?.icon ?? 'tasse'; psN = x?.cups ?? 2;
+  fillSelect($('psProfile'), S.profiles, x?.profile_id, p => `${p.name} – ${grind(p.grind_id)?.name ?? '?'}`);
+  renderPsIcons(); psInfo();
+  if (x) $('psName').scrollIntoView({block: 'center'});
+}
+async function savePreset() {
+  await post('/api/preset', {id: psEdit, name: $('psName').value, icon: psIcon, profile_id: $('psProfile').value, cups: psN});
+  editPreset(null);
+}
+async function movePreset(id, d) { await post('/api/preset', {id, move: d}); }
+async function delPreset(id) {
+  const x = (S.presets || []).find(p => p.id === id);
+  if (await ask('Preset löschen?', x ? `„${esc(x.name)}“` : '', 'Löschen', {kind: 'danger', icon: '🗑️'})) await post('/api/preset', {id, delete: true});
+}
+async function delProfile(id) {
+  const p = S.profiles.find(x => x.id === id);
+  if (await ask('Profil löschen?', p ? `„${esc(p.name)}“` : '', 'Löschen', {kind: 'danger', icon: '🗑️'})) await post('/api/profile', {id, delete: true});
+}
+async function toggleDry() {
+  if (S.config.dry_run && !await ask('Echtbetrieb einschalten?', 'Die App schaltet die Steckdose dann wirklich. Hängt die Mühle dran?', 'Einschalten', {kind: 'danger', icon: '⚡'})) return;
+  await post('/api/config', {dry_run: !S.config.dry_run});
+}
+async function wifiScan() {
+  $('wSsid').innerHTML = '<option value="">Suche WLANs …</option>';
+  try {
+    const list = await (await fetch('/setup/scan')).json();
+    $('wSsid').innerHTML = '<option value="">Bitte wählen …</option>' + list.map(n => `<option value="${esc(n.ssid)}">${esc(n.ssid)} ${'▂▄▆█'.slice(0, n.bars)}</option>`).join('') +
+      '<option value="*">Anderes WLAN (Name eingeben) …</option>';
+  } catch (e) { $('wSsid').innerHTML = '<option value="*">Anderes WLAN (Name eingeben) …</option>'; }
+}
+async function wifiChange() {
+  const ssid = $('wSsid').value === '*' ? $('wOther').value.trim() : $('wSsid').value, old = S.device.ssid, ip = S.device.ip;
+  if (!ssid) return showErr('Bitte ein WLAN wählen.');
+  if (!await ask('WLAN wechseln?', `Zu „${esc(ssid)}“. Die Kaffeemühle ist dabei kurz nicht erreichbar. Klappt es nicht, geht sie zurück in „${esc(old)}“.`, 'Wechseln', {icon: '📶'})) return;
+  await api('/api/wifi', {ssid, pass: $('wPass').value});
+  const msg = t => $('wMsg').innerHTML = t, t0 = Date.now();
+  msg(`Wechsle zu „${esc(ssid)}“ …`);
+  clearInterval(timer);                       // normales Nachladen pausieren
+  const poll = async () => {
+    let s = null;
+    try { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2500); s = await (await fetch('/api/state', {signal: ctl.signal})).json(); } catch (e) {}
+    const d = s && s.device;
+    if (d && d.ssid === ssid && d.wifi_state !== 'connecting') { msg(`<span class="ok">✓ Verbunden mit „${esc(ssid)}“.</span>`); S = s; render(); return slow(); }
+    if (d && d.wifi_state === 'fail') { msg(`<span class="bad">„${esc(ssid)}“ hat nicht geklappt (Passwort?). Die Kaffeemühle ist weiter mit „${esc(old)}“ verbunden.</span>`); S = s; render(); return slow(); }
+    if (Date.now() - t0 > 60000) {
+      msg(`Die Kaffeemühle ist unter http://${esc(ip)} nicht mehr erreichbar. Wahrscheinlich hat sie im neuen WLAN eine andere Adresse.
+        So findest du sie: Knopf am Gerät 5 s halten, mit „Kaffeemuehle-Setup“ verbinden, dort steht die neue Adresse.
+        Oder http://kaffeemuehle.local versuchen (iPhone, Mac, Windows).`);
+      return slow();
+    }
+    setTimeout(poll, 2000);
+  };
+  setTimeout(poll, 3000);
+}
+// Eigene Dialoge statt der Browser-Popups. kind: good | fail | ask | danger.
+// Antwort: true/false, mit input der eingegebene Text (oder false bei Abbrechen).
+let dlgResolve = null;
+function dialog({kind = 'ask', icon, title, html = '', ok = 'OK', cancel = null, input = null}) {
+  if (dlgResolve) dlgDone(false);
+  $('notice').className = kind;
+  $('nIco').textContent = icon ?? {good: '✓', fail: '✗', ask: '?', danger: '⚠️'}[kind];
+  $('nTitle').textContent = title; $('nText').innerHTML = html;
+  $('nOk').textContent = ok; $('nOk').className = kind === 'danger' ? 'stop' : 'acc';
+  $('nCancel').classList.toggle('hidden', !cancel); $('nCancel').textContent = cancel || '';
+  $('nInput').classList.toggle('hidden', input === null);
+  if (input !== null) { $('nInput').value = ''; $('nInput').placeholder = input; setTimeout(() => $('nInput').focus(), 50); }
+  else setTimeout(() => $('nOk').focus(), 50);
+  return new Promise(r => dlgResolve = r);
+}
+function dlgDone(ok) {
+  const r = dlgResolve, withInput = !$('nInput').classList.contains('hidden');
+  dlgResolve = null; $('notice').className = 'hidden';
+  if (r) r(ok ? (withInput ? $('nInput').value : true) : false);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlgResolve) dlgDone(false); });
+const notice = (good, title, html) => dialog({kind: good ? 'good' : 'fail', title, html});
+const ask = (title, html, ok, more = {}) => dialog({title, html, ok, cancel: 'Abbrechen', ...more});
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const summary = d => `${plural(d.grinds.length, 'Mahlgrad', 'Mahlgrade')} (${plural(d.grinds.reduce((a, g) => a + (g.measurements || []).length, 0), 'Messpunkt', 'Messpunkte')}), ${plural((d.profiles || []).length, 'Profil', 'Profile')}`;
+async function restoreBackup(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); } catch (e) { return notice(false, 'Wiederherstellen fehlgeschlagen', 'Die Datei ist kein gültiges Backup. Es wurde nichts geändert.'); }
+  if (!Array.isArray(data.grinds)) return notice(false, 'Wiederherstellen fehlgeschlagen', 'Die Datei ist kein Kaffeemühlen-Backup. Es wurde nichts geändert.');
+  if (!await ask('Backup wiederherstellen?', `${esc(summary(data))}.<br>Die jetzigen Daten werden dabei ersetzt.`, 'Wiederherstellen', {icon: '📥'})) return;
+  try {
+    await api('/api/import', data);
+    S = await api('/api/state'); render();
+  } catch (e) {
+    return notice(false, 'Wiederherstellen fehlgeschlagen', esc(e.message || 'Keine Verbindung zur Kaffeemühle.') + '<br>Bitte nochmal versuchen.');
+  }
+  // Prüfen, ob wirklich alles angekommen ist (das Gerät begrenzt z. B. die Messpunkte)
+  const want = summary(data), got = summary(S);
+  if (want === got) notice(true, 'Backup wiederhergestellt', esc(got) + '.');
+  else notice(false, 'Nur teilweise wiederhergestellt', `Im Backup: ${esc(want)}.<br>Jetzt auf der Kaffeemühle: ${esc(got)}.`);
+}
+async function factoryReset() {
+  if (!await ask('Auf Werkseinstellungen zurücksetzen?', 'WLAN, Kalibrierung, Profile und Protokoll werden gelöscht.<br>Tipp: vorher „Backup herunterladen“.', 'Weiter', {kind: 'danger'})) return;
+  if (!await ask('Wirklich alles löschen?', 'Das lässt sich nicht rückgängig machen.', 'Alles löschen', {kind: 'danger', icon: '🗑️'})) return;
+  const j = await api('/api/factory-reset', {});
+  clearInterval(timer);
+  notice(true, 'Zurückgesetzt', esc(j.msg) + '<br>Zum Einrichten das Handy mit dem WLAN „Kaffeemuehle-Setup“ verbinden.');
+}
+async function openHotspot() {
+  if (!await ask('Einrichtungs-Hotspot öffnen?', 'Das WLAN „Kaffeemuehle-Setup“ ist dann 10 Minuten offen. Die Mühle bleibt nutzbar.', 'Öffnen', {icon: '📶'})) return;
+  const j = await api('/api/wifi/setup', {}); notice(true, 'Hotspot offen', esc(j.msg)); refresh();
+}
+async function saveIp() { await post('/api/config', {plug_ip: $('ip').value}); }
+async function checkPlug() {
+  $('plugInfo').textContent = 'frage ab…';
+  try { const s = await api('/api/plug'); $('plugInfo').textContent = `Erreichbar. Relais: ${s.power}, WLAN-Qualität ${s.rssi} %`; }
+  catch (e) { $('plugInfo').textContent = 'Nicht erreichbar.'; }
+}
+async function setupPlug() {
+  if (!await ask('Steckdose einrichten?', 'Sendet PowerOnState 0 und PulseTime1 0 an die Tasmota-Steckdose.', 'Senden', {icon: '🔌'})) return;
+  const j = await api('/api/plug/setup', {}); $('plugInfo').textContent = 'Eingerichtet: ' + JSON.stringify(j.result);
+}
+
+let timer = null;
+// Auswahl von der Fernbedienung schnell zeigen: alle 0,5 s nur die kleine Auswahl abfragen, solange die Seite
+// sichtbar ist, Mahlen offen ist und nichts läuft. Der volle Zustand kommt weiter alle 4 s.
+setInterval(async () => {
+  if (!S || S.active || selTimer || document.hidden || !$('t-brew') || $('t-brew').classList.contains('hidden')) return;
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 1500);
+    const j = await (await fetch('/api/sel', {signal: ctl.signal})).json();
+    if (j.sel_seq != null && j.sel_seq !== S.sel_seq && !selTimer) { S.sel_seq = j.sel_seq; S.last = j.last; render(); }
+  } catch (e) {}
+}, 500);
+function fast() { clearInterval(timer); timer = setInterval(async () => { await refresh(); if (!S.active || clockLeft() <= 0) slow(); }, 1000); }
+function slow() { clearInterval(timer); timer = setInterval(refresh, 4000); }
+refresh().then(() => S && S.active && S.active.remaining > 0 ? fast() : slow());
+</script>
+</body>
+</html>

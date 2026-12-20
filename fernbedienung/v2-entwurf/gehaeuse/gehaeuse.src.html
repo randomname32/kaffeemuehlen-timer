@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Fernbedienung – Gehäuse v2 (Entwurf)</title>
+<style>
+html,body{margin:0;height:100%;background:#1b1d22;color:#e8e6e3;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+canvas{display:block}
+#ui{position:fixed;left:12px;top:12px;width:310px;background:rgba(20,22,26,.9);border:1px solid #333;border-radius:10px;padding:12px;max-height:calc(100% - 50px);overflow:auto}
+h1{font-size:15px;margin:0 0 4px}
+.sub{color:#aaa;font-size:12px;margin-bottom:6px}
+.lbl{color:#999;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-top:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0;align-items:center}
+button{background:#2a2d33;color:#e8e6e3;border:1px solid #444;border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit;font-size:13px}
+button.on{background:#c9893b;border-color:#c9893b;color:#111}
+button.sw{width:24px;height:24px;border-radius:50%;padding:0}
+button.sw.on{outline:2px solid #c9893b;outline-offset:2px}
+input[type=range]{flex:1}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+td{padding:4px 2px;border-top:1px solid #333;vertical-align:top}
+td.vis{width:20px}
+tr.off td:not(.vis){opacity:.4}
+tr.p:hover,tr.p.hl{background:#3a3227;cursor:pointer}
+.src{color:#8d8d8d;font-size:11px}
+#tip{position:fixed;pointer-events:none;background:#111;border:1px solid #555;border-radius:6px;padding:6px 8px;font-size:12px;display:none;max-width:280px}
+#info{position:fixed;right:12px;bottom:12px;color:#aaa;font-size:12px;text-align:right;line-height:1.5}
+#menuBtn{position:fixed;right:12px;top:12px;z-index:3;display:none;padding:8px 12px;font-size:15px}
+#ui .close{display:none;float:right}
+/* Handy: Menü als Leiste von unten, standardmäßig zu */
+@media (max-width:700px), (max-height:500px){
+  #ui{left:0;right:0;top:auto;bottom:0;width:auto;max-height:46vh;border-radius:12px 12px 0 0;padding:10px 12px;box-sizing:border-box}
+  #ui.closed{display:none}
+  #ui .close{display:inline-block}
+  #menuBtn{display:block}
+  #info{display:none}
+  .sub{display:none}
+  button{padding:7px 10px}
+}
+</style>
+<script type="importmap">/*IMPORTMAP*/</script>
+</head>
+<body>
+<button id="menuBtn">☰ Menü</button>
+<div id="ui">
+  <button class="close" id="closeBtn">✕</button>
+  <h1>Fernbedienung: Gehäuse v2 (Entwurf)</h1>
+  <div class="sub">Maßstab 1:1 in mm, Raster 10 mm. Ziehen = drehen, Rechtsziehen = schieben, Rad = Zoom. Mit der Maus über ein Teil fahren zeigt dessen Maße.</div>
+  <div class="lbl">Gehäuse</div>
+  <div class="row" id="caseMode">
+    <button data-m="closed">geschlossen</button>
+    <button data-m="glass">durchsichtig</button>
+    <button data-m="off">ausblenden</button>
+  </div>
+  <div class="row" id="colors"></div>
+  <div class="lbl">Explosionsansicht</div>
+  <div class="row"><input type="range" id="explode" min="0" max="1" step="0.01" value="0"></div>
+  <div class="lbl">Ansicht</div>
+  <div class="row" id="views">
+    <button data-v="persp">schräg</button>
+    <button data-v="front">vorne</button>
+    <button data-v="side">Seite</button>
+    <button data-v="back">hinten</button>
+    <button id="wiresBtn" class="on">Kabel</button>
+  </div>
+  <div class="lbl">Teile (Häkchen = sichtbar)</div>
+  <table id="parts"></table>
+</div>
+<div id="tip"></div>
+<div id="info"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {STLLoader} from 'three/addons/loaders/STLLoader.js';
+import {mergeVertices, toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const ICONS = /*ICONS*/{};
+
+// ---------- Hauptmaße (mm), kommen aus build.py ----------
+const P = /*PARAMS*/{};
+const deg = Math.PI/180;
+const TT = P.TT*deg;       // Neigung der Oberseite
+const {W, WALL, HF, LS, DISP_X, sDisp, WIN_W, WIN_H, WIN_DY, FRONT_T, DH_DX, DH_DY, DH_SEAT, K_X, sK,
+       BAT_L, BAT_W, BAT_T, BAT_X0, BAT_Z0} = P;
+const D = LS*Math.cos(TT), HB = HF + LS*Math.sin(TT), H = HB;
+const NRM = new THREE.Vector3(0, Math.cos(TT), Math.sin(TT));   // Normale der Oberseite, nach außen
+const AKKU_TOP = WALL + BAT_T;
+const xi = W/2 - WALL;
+// Oberseite: x quer, s von der Vorderkante nach hinten, w nach außen -> Welt
+const tw = (x,s,w) => new THREE.Vector3(x, HF + s*Math.sin(TT) + w*Math.cos(TT), D - s*Math.cos(TT) + w*Math.sin(TT));
+
+
+// ---------- Szene ----------
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1d22);
+const camera = new THREE.PerspectiveCamera(32, innerWidth/innerHeight, 1, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3530, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(90, 170, 130);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-120,right:120,top:120,bottom:-120,near:10,far:500});
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.6);
+fill.position.set(-120, 60, -80);
+scene.add(fill);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600,600), new THREE.MeshStandardMaterial({color:0x26282d, roughness:1}));
+ground.rotation.x = -Math.PI/2; ground.position.y = -2; ground.receiveShadow = true;
+scene.add(ground);
+const grid = new THREE.GridHelper(300, 30, 0x4a4d55, 0x34363c);
+grid.position.y = -1.95; scene.add(grid);
+
+// ---------- Helfer ----------
+const M = (color, o={}) => new THREE.MeshStandardMaterial(Object.assign({color, roughness:.6, metalness:0}, o));
+const box = (w,h,d,mat,x=0,y=0,z=0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); m.position.set(x,y,z); return m; };
+// Zylinder mit Achse entlang z
+const cylZ = (r,len,mat,x=0,y=0,z=0,seg=32) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,seg), mat); m.rotation.x = Math.PI/2; m.position.set(x,y,z); return m; };
+function roundRect(shape, x, y, w, h, r){
+  shape.moveTo(x+r, y); shape.lineTo(x+w-r, y); shape.quadraticCurveTo(x+w, y, x+w, y+r);
+  shape.lineTo(x+w, y+h-r); shape.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  shape.lineTo(x+r, y+h); shape.quadraticCurveTo(x, y+h, x, y+h-r);
+  shape.lineTo(x, y+r); shape.quadraticCurveTo(x, y, x+r, y);
+  return shape;
+}
+// Profil in (z,y) über die Breite x0..x1 extrudieren
+function profileSlab(pts, x0, x1, mat){
+  const sh = new THREE.Shape(pts.map(([z,y]) => new THREE.Vector2(z,y)));
+  const g = new THREE.ExtrudeGeometry(sh, {depth:x1-x0, bevelEnabled:false});
+  const m = new THREE.Mesh(g, mat);
+  m.rotation.y = -Math.PI/2;     // Shape-x -> Welt-z, Extrusion -> Welt -x
+  m.position.x = x1;
+  return m;
+}
+
+const parts = new Map();   // key -> {name, dims, src, items:[{group, explode, base}], meshes:[]}
+function addPart(key, name, dims, src, group, explode=new THREE.Vector3()){
+  let p = parts.get(key);
+  if (!p){ p = {key, name, dims, src, items:[], meshes:[]}; parts.set(key, p); }
+  group.traverse(o => { if (o.isMesh){ o.userData.part = key; o.castShadow = true; o.receiveShadow = true; p.meshes.push(o); } });
+  p.items.push({group, explode, base: group.position.clone()});
+  scene.add(group);
+  return group;
+}
+
+// ---------- Gehäuse (aus gehaeuse.scad, als STL eingebettet) ----------
+const STL = /*STL*/{};
+function stlGeometry(b64){
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const g = new STLLoader().parse(bin.buffer);
+  g.deleteAttribute('normal');
+  return toCreasedNormals(mergeVertices(g, 1e-3), 35*deg);
+}
+const caseMat = M(0xe9e1d3, {roughness:.75, side:THREE.DoubleSide});
+const steel = M(0x9aa0a8, {metalness:.8, roughness:.35});
+const gold = M(0xd4af37, {metalness:.9, roughness:.3});
+{
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(stlGeometry(STL.shell), caseMat));
+  addPart('case','Gehäuse', `außen ${W} breit × ${D.toFixed(0)} tief × ${HF} vorn / ${HB.toFixed(0)} hinten hoch`,
+    `Oberseite ${P.TT}° geneigt, Wand ${WALL} mm, Kanten R ${P.R} mm. 6 Säulen für die Hauptplatine, Wippschalter und USB-C in der Rückwand. Druck: Oberseite aufs Bett.`, g, new THREE.Vector3(0, 40, 0));
+}
+{
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(stlGeometry(STL.lid), caseMat));
+  const rubber = M(0x222222, {roughness:.95});
+  for (const [x,z] of [[-24,9],[24,9],[-24,D-9],[24,D-9]]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(4,4,1.5,24), rubber); f.position.set(x,-0.75,z); g.add(f); }
+  const dx = W/2 - WALL - 1.6;
+  for (const x of [-dx, dx]) for (const z of [WALL+1.6, D-WALL-1.6]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,1,20), steel); s.position.set(x,0.5,z); g.add(s); }
+  addPart('lid','Boden (abschraubbar)', `4 Senkschrauben M2 × 8 in Dome im Gehäuse, Akkuwanne rechts, 7 Führungsstege für das Gehäuse`,
+    'Im Boden liegt nur der Akku (Stecker J4). Druck: Außenseite aufs Bett. Unten 4 Gummifüße.', g, new THREE.Vector3(0, -30, 0));
+}
+{
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(stlGeometry(STL.strap), M(0xd98a3a, {roughness:.7})));
+  const px = [BAT_X0 - 0.5 - 2.6, BAT_X0 + BAT_W + 0.5 + 2.6], zc = BAT_Z0 + BAT_L/2;
+  for (const x of px) { const s = new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,1.3,20), steel); s.position.set(x, AKKU_TOP+1+2+0.65, zc); g.add(s); }
+  addPart('strap','Akku-Bügel', '2 × M2 × 8 von oben in die Säulen am Boden', 'Zwischen Bügel und Akku 1 mm Schaumpolster. Wird verschraubt, bevor der Boden ans Gehäuse kommt.', g, new THREE.Vector3(0, -12, 0));
+}
+const topGroup = () => { const g = new THREE.Group(); g.rotation.x = -(90*deg - TT); g.position.set(0, HF, D); return g; };
+
+// ---------- Display GERUI 1,69" ST7789V3 ----------
+function screenTexture(){
+  const c = document.createElement('canvas'); c.width = 480; c.height = 560;
+  const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0,0,480,560);
+  x.fillStyle = '#111317'; x.fillRect(0,0,480,560);
+  // Kopfzeile
+  x.fillStyle = '#8b8f98'; x.font = '600 26px system-ui'; x.textAlign = 'left'; x.fillText('Preset 2/4', 46, 62);
+  x.strokeStyle = '#8b8f98'; x.lineWidth = 3; x.strokeRect(380, 40, 46, 24); x.fillStyle = '#5ec26a'; x.fillRect(384, 44, 30, 16); x.fillStyle='#8b8f98'; x.fillRect(427,46,5,12);
+  // Symbol
+  const rows = ICONS.filter || [];
+  const px = 8, ox = 240 - 12*px, oy = 100;
+  x.fillStyle = '#e0a458';
+  rows.forEach((r,j) => [...r].forEach((ch,i) => { if (ch === '#') x.fillRect(ox+i*px, oy+j*px, px, px); }));
+  // Texte
+  x.textAlign = 'center';
+  x.fillStyle = '#f2efe9'; x.font = '700 44px system-ui'; x.fillText('3 Tassen Filter', 240, 352);
+  x.fillStyle = '#e0a458'; x.font = '600 34px system-ui'; x.fillText('25 g · 16,0 s', 240, 400);
+  // Preset-Punkte
+  for (let i=0;i<5;i++){ x.beginPath(); x.arc(240+(i-2)*26, 450, i===1?8:6, 0, Math.PI*2); x.fillStyle = i===1?'#e0a458':'#4a4e57'; x.fill(); }
+  x.fillStyle = '#8b8f98'; x.font = '500 28px system-ui'; x.fillText('Drücken = Start', 240, 510);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+{
+  const g = topGroup();
+  const GY = sDisp - WIN_DY;                       // Glasmitte, Fenster sitzt 1 mm Richtung Pins
+  const pcbZ = -FRONT_T - DH_SEAT - 0.8;            // Platine liegt auf den Schraubauflagen
+  g.add(box(30.07, 37.43, 1.6, M(0x0b0b0d, {roughness:.15, metalness:.2}), DISP_X, GY, -FRONT_T-0.8));   // Glas
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(WIN_W, WIN_H), new THREE.MeshBasicMaterial({map:screenTexture(), toneMapped:false}));
+  scr.position.set(DISP_X, sDisp, -FRONT_T+0.02); g.add(scr);
+  g.add(box(31.5, 47, 1.6, M(0x16357a, {roughness:.5}), DISP_X, GY, pcbZ));                                // Platine
+  const smd = M(0x2b2b2b);
+  g.add(box(4, 3, 1, smd, DISP_X-6, GY-6, pcbZ-1.3)); g.add(box(3, 2, 1, smd, DISP_X+7, GY+2, pcbZ-1.3));
+  for (const sx of [-1,1]) for (const sy of [-1,1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 1.3, 20), steel); c.rotation.x = Math.PI/2; c.position.set(DISP_X+sx*DH_DX/2, GY+sy*DH_DY/2, pcbZ-0.8-0.65); g.add(c); }
+  const pinY = GY + 22.4;                            // 8-polige Stiftleiste hinten, Stifte nach innen
+  g.add(box(20.3, 2.5, 2.5, M(0x1a1a1a), DISP_X, pinY, pcbZ-0.8-1.25));
+  for (let i=0;i<8;i++) g.add(box(.64,.64,4.5, gold, DISP_X+(i-3.5)*2.54, pinY, pcbZ-0.8-2.25));
+  addPart('disp','Farbdisplay GERUI 1,69" ST7789V3 (240 × 280)',
+    'Platine ca. 31,5 × 47 mm, Löcher 26 × 43 mm (M2 × 4), Glas 30,07 × 37,43 mm, sichtbar 27,97 × 32,63 mm, 8 Pins',
+    'Fenster, Lochraster und Schraubauflagen aus Testdruck 3c. Pins zeigen nach hinten.', g, NRM.clone().multiplyScalar(14));
+}
+{
+  const g = topGroup();
+  const GY = sDisp - WIN_DY, w0 = -FRONT_T - DH_SEAT - 1.6 - 2.5;
+  g.add(box(20.6, 2.6, 14, M(0x1a1a1a, {roughness:.6}), DISP_X, GY + 22.4, w0 - 7));
+  addPart('dupont','Displaykabel (Dupont 1×8 → JST-XH 8)', 'Buchse ca. 14 mm lang auf den Display-Stiften, 8 Drähte ca. 8–10 cm',
+    'Läuft durch die Kerbe an der linken Platinenkante nach unten zu J1. Gesteckt wird, wenn die Platine schon verschraubt ist.', g, NRM.clone().multiplyScalar(10));
+}
+
+// ---------- KY-040 Drehencoder (Lötende nach vorn, Kabel mit JST-XH-Stecker) ----------
+{
+  const g = topGroup();
+  const metal = M(0xb8bcc2, {metalness:.85, roughness:.35});
+  g.add(cylZ(3.5, 7, metal, K_X, sK, -WALL+3.5));
+  const nut = new THREE.Mesh(new THREE.CylinderGeometry(5.1, 5.1, 2, 6), metal); nut.rotation.x = Math.PI/2; nut.position.set(K_X, sK, 1); g.add(nut);
+  g.add(cylZ(3, 13, metal, K_X, sK, 5+4));
+  g.add(box(12.4, 12.6, 6.5, M(0x9fa3a8, {metalness:.7, roughness:.45}), K_X, sK, -WALL-3.25));
+  const pcbW = -WALL - 6.5 - 0.8;
+  g.add(box(19, 32, 1.6, M(0x1d4a9c, {roughness:.5}), K_X, sK-6, pcbW));         // Platine 32 × 19, Achse 10 mm vom hinteren Rand
+  for (let i=0;i<5;i++) g.add(box(1.4, 1.4, .8, gold, K_X+(i-2)*2.54, sK-20.5, pcbW-1.2));
+  addPart('ky040','Drehencoder KY-040 (EC11 mit Taster)',
+    'Platine 32 × 19 mm, mittig neben dem Display, Lötende nach vorn',
+    'Ohne Stiftleiste: Kabel direkt angelötet, am anderen Ende JST-XH 5 → J2 unten an der Platine.', g, NRM.clone().multiplyScalar(8));
+}
+
+// ---------- Drehknopf ----------
+{
+  const g = topGroup();
+  const alu = M(0x3b3d42, {metalness:.6, roughness:.4});
+  const k = new THREE.Mesh(new THREE.CylinderGeometry(12.5, 12.5, 17.8, 48), alu); k.rotation.x = Math.PI/2; k.position.set(K_X, sK, 1+8.9); g.add(k);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(11.3, 12.5, 1.2, 48), M(0x55585e, {metalness:.7, roughness:.3})); cap.rotation.x = Math.PI/2; cap.position.set(K_X, sK, 1+18.4); g.add(cap);
+  g.add(box(1.2, 7, .4, M(0xe0a458), K_X, sK+7, 1+19.1));
+  addPart('knob','Drehknopf', 'Ø 25 × 19 mm, Bohrung 6,2 / Abflachung 4,7 (knopf.scad)', 'Gedruckt, sitzt straff ohne Kleber (Passungstest Ring 2).', g, NRM.clone().multiplyScalar(50));
+}
+
+// ---------- Hauptplatine v2b (Lochraster) ----------
+const B = /*BOARD*/{};
+const HP_TOP = P.HP_TOP, HP_BOT = P.HP_TOP - P.HP_T;
+{
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(stlGeometry(STL.board), M(0xc9a26b, {roughness:.8})));
+  for (const [x0,x1,z0,z1,h,c] of B.top) g.add(box(x1-x0, h, z1-z0, M(parseInt(c,16)), (x0+x1)/2, HP_TOP+h/2, (z0+z1)/2));
+  const white = M(0xf2f0ea, {roughness:.6});
+  for (const [n,x0,x1,z0,z1,h] of B.j) g.add(box(x1-x0, h, z1-z0, white, (x0+x1)/2, HP_BOT-h/2, (z0+z1)/2));
+  const plug = M(0xdedbd2, {roughness:.6});
+  for (const [n,x0,x1,z0,z1,h] of B.j) g.add(box(x1-x0-0.6, 5, z1-z0-0.6, plug, (x0+x1)/2, HP_BOT-h-2.5+1, (z0+z1)/2));   // gesteckt
+  const blk = M(0x1a1a1a);
+  for (const sx of [-1,1]) g.add(box(2.5, 8.5, 7*2.54, blk, P.XIAO_X + sx*7.62, HP_BOT-4.25, 13));                // Buchsenleisten XIAO
+  for (const [x,z] of B.posts) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,1.3,20), steel); sc.position.set(x, HP_BOT-0.65, z); g.add(sc); }
+  addPart('board','Hauptplatine v2b (Lochraster)', `${(P.HP_X1-P.HP_X0).toFixed(1)} × ${(P.HP_Z1-P.HP_Z0).toFixed(1)} mm, waagrecht, Oberseite y ${HP_TOP}`,
+    'Vorhandene 5 × 7-Platine (24 × 18 Löcher). 6 × M2 × 4 von unten in die Säulen P1–P6 (P3–P6 = Ecklöcher). Kerbe links fürs Displaykabel, Kerbe hinten rechts fürs Schalterkabel. Unten: XIAO, J1 Display, J2 KY-040, J3 Schalter, J4 Akku, J5 XIAO-Akku, alles von unten steckbar (../platine/).',
+    g, new THREE.Vector3(0, -24, 0));
+}
+
+// ---------- XIAO ESP32-S3 (hängt unten an der Platine) ----------
+{
+  const g = new THREE.Group();
+  const yPcb = HP_BOT - 8.5 - 0.5;                    // Platinenmitte des XIAO
+  const z0 = WALL + 0.5;
+  g.add(box(P.XIAO_W, 1.0, P.XIAO_L, M(0x1e1e22, {roughness:.5}), P.XIAO_X, yPcb, z0 + P.XIAO_L/2));
+  g.add(box(8.94, 3.2, 7.35, M(0xc7cacf, {metalness:.85, roughness:.3}), P.XIAO_X, HP_BOT - 11.3, WALL - 1.3 + 3.675));   // USB-C
+  g.add(box(12, 1.6, 11, M(0xc7cacf, {metalness:.85, roughness:.3}), P.XIAO_X, yPcb - 1.3, z0 + 12));
+  addPart('xiao','Seeed XIAO ESP32-S3', `${P.XIAO_L} × ${P.XIAO_W} mm, steckt unten in der Hauptplatine`,
+    `USB-C-Mitte y ${(HP_BOT-11.3).toFixed(1)}. Der Schlitz in der Rückwand ist unten offen: Der XIAO wird von unten eingesteckt, die Buchse fährt dabei hinein.`,
+    g, new THREE.Vector3(0, -50, 0));
+}
+
+// ---------- Akku ----------
+{
+  const g = new THREE.Group();
+  const xc = BAT_X0 + BAT_W/2, yc = WALL + BAT_T/2;
+  g.add(box(BAT_W, BAT_T, BAT_L - 4, M(0xc9ccd1, {metalness:.55, roughness:.35}), xc, yc, BAT_Z0 + 4 + (BAT_L-4)/2));
+  g.add(box(BAT_W - 2, BAT_T - 3, 4, M(0xd99a2b, {roughness:.4, transparent:true, opacity:.75}), xc, yc, BAT_Z0 + 2));
+  addPart('akku','LiPo-Akku YELUFT 1000 mAh', `${BAT_T} × ${BAT_W} × ${BAT_L} mm, rechts auf dem Boden unter dem Knopf`, 'Wanne und Bügel wie v1. Kabel hinten, Stecker JST 1,25 → J4 unten an der Platine.', g, new THREE.Vector3(0,-30,0));
+}
+
+// ---------- Wippschalter (Rückwand) ----------
+{
+  const g = new THREE.Group();
+  const blk = M(0x202124, {roughness:.5});
+  g.add(box(P.SW_CW + 2.4, P.SW_CH + 2.4, 2, blk, P.SW_X, P.SW_Y, -1));                       // Blende außen
+  const rk = box(P.SW_CW - 1.5, P.SW_CH/2, 2, M(0x333438, {roughness:.4}), P.SW_X, P.SW_Y + P.SW_CH/4 - 0.5, -2.6); rk.rotation.x = 0.25; g.add(rk);
+  g.add(box(P.SW_CW - 0.4, P.SW_CH - 0.4, 12, blk, P.SW_X, P.SW_Y, 6));                       // Körper innen
+  for (const dy of [-3.5, 3.5]) g.add(box(3, .5, 5, gold, P.SW_X, P.SW_Y + dy, 14.5));
+  addPart('switch','Wippschalter (Akku ein/aus)', `Ausschnitt ${P.SW_CW} × ${P.SW_CH} mm in der Rückwand, Mitte y ${P.SW_Y}`,
+    'Modell noch offen: Ausschnitt ist ein Parameter (SW_CW, SW_CH). Hinten ist bis ca. 20 mm Tiefe Platz. Kabel mit JST-XH 2 → J3 unten.', g, new THREE.Vector3(0,0,-20));
+}
+
+// ---------- FPC-Antenne ----------
+{
+  const g = new THREE.Group();
+  g.add(box(.25, 10, 25, M(0xd99a2b, {roughness:.5}), -xi+0.15, 14, 46));
+  addPart('ant','WLAN-Antenne (liegt dem XIAO bei)', 'ca. 25 × 10 mm, klebt innen an der linken Seitenwand', 'Weg vom Akku (rechts).', g, new THREE.Vector3(-22,0,0));
+}
+
+// ---------- Kabel ----------
+const wires = new THREE.Group();
+function wire(points, color, r=.45){
+  const curve = new THREE.CatmullRomCurve3(points);
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, r, 8), M(color, {roughness:.6}));
+  m.castShadow = true; wires.add(m);
+}
+const V = (x,y,z) => new THREE.Vector3(x,y,z);
+{
+  const cols = [0xd63b3b,0x222222,0xe0c040,0x3b7bd6,0x3bd66b,0xffffff,0xb05bd6,0xe08a3b];
+  const GY = sDisp - WIN_DY, wDup = -FRONT_T - DH_SEAT - 1.6 - 2.5 - 14;
+  const plugY = (h) => HP_BOT - h - 5;
+  for (let i=0;i<8;i++) {                            // Display: Dupont → Kerbe links → J1 von unten
+    const xo = DISP_X + (i-3.5)*2.54, zn = 10.8 + i*1.3;
+    const [jx, jz] = B.j1pins[i];
+    wire([tw(xo, GY+22.4, wDup), tw(xo, GY+22.4, wDup-3), V(-30, HP_TOP+3, zn - 2), V(-34.6, HP_TOP+1, zn), V(-34.6, HP_BOT-3, zn), V(jx-4, plugY(7)-4, jz), V(jx, plugY(7)+0.5, jz)], cols[i]);
+  }
+  for (let i=0;i<5;i++) {                            // KY-040: Lötpunkte vorn → vor der Platinenkante nach unten → J2 hinten rechts
+    const [jx, jz] = B.j2pins[i];
+    wire([tw(K_X+(i-2)*2.54, sK-20.5, -WALL-6.5-1.6-0.8), tw(K_X+(i-2)*2.54, sK-23, -12), V(14+i*2, 26, 56), V(14+i*2, 18, 50), V(jx, 18.5, 22), V(jx, plugY(7)-3, jz+3), V(jx, plugY(7)+0.5, jz)], cols[(i+3)%8]);
+  }
+  B.j3pins.forEach(([jx, jz], i) => wire([V(P.SW_X, P.SW_Y + (i ? 3.5 : -3.5), 17), V(15+i*2, HP_TOP+2, 3.5), V(15+i*2, HP_BOT-3, 3.5), V(4, 18, 20), V(jx, plugY(7)-4, jz-3), V(jx, plugY(7)+0.5, jz)], i ? 0xd63b3b : 0xe08a3b));
+  B.j4pins.forEach(([jx, jz], i) => wire([V(BAT_X0 + 4 + i*3, WALL+5, BAT_Z0), V(BAT_X0 + 2 + i*3, WALL+6, BAT_Z0-4), V(-4, 12, 30), V(jx, HP_BOT-4.5-6, jz), V(jx, HP_BOT-4.5-2.5, jz)], i ? 0x222222 : 0xd63b3b));
+  B.j5pins.forEach(([jx, jz], i) => wire([V(P.XIAO_X - 2 + i*3, HP_BOT-10.5, 20), V(-10, HP_BOT-14, 24), V(jx, HP_BOT-12, jz)], i ? 0x222222 : 0xd63b3b, .35));
+}
+scene.add(wires);
+
+
+// ---------- Bedienung ----------
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.hash.slice(1));
+let caseMode = params.get('case') || 'closed';
+let explode = parseFloat(params.get('explode') || '0');
+let showWires = params.get('wires') !== '0';
+$('#explode').value = explode;
+
+const COLORS = [['Creme',0xe9e1d3],['Kaffeebraun',0x6b4a35],['Anthrazit',0x3a3c40],['Salbei',0x8fa58b],['Rot',0xa8322d]];
+COLORS.forEach(([n,c],i) => {
+  const b = document.createElement('button'); b.className = 'sw' + (i===0?' on':''); b.title = n; b.style.background = '#'+c.toString(16).padStart(6,'0');
+  b.onclick = () => { caseMat.color.setHex(c); document.querySelectorAll('#colors button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); };
+  $('#colors').appendChild(b);
+});
+
+function applyVisibility(){
+  for (const q of parts.values()) {
+    const caseOff = (q.key === 'case' || q.key === 'lid') && caseMode === 'off';
+    for (const it of q.items) it.group.visible = !q.hidden && !caseOff;
+  }
+}
+function applyCase(){
+  const p = parts.get('case'), lid = parts.get('lid');
+  applyVisibility();
+  caseMat.transparent = caseMode === 'glass'; caseMat.opacity = caseMode === 'glass' ? 0.18 : 1; caseMat.depthWrite = caseMode !== 'glass';
+  caseMat.needsUpdate = true;
+  for (const m of [...p.meshes, ...lid.meshes]) m.castShadow = caseMode === 'closed';
+  document.querySelectorAll('#caseMode button').forEach(b => b.classList.toggle('on', b.dataset.m === caseMode));
+}
+function applyExplode(){
+  for (const p of parts.values()) for (const it of p.items) it.group.position.copy(it.base).addScaledVector(it.explode, explode);
+  wires.visible = showWires && explode < 0.02;
+}
+document.querySelectorAll('#caseMode button').forEach(b => b.onclick = () => { caseMode = b.dataset.m; applyCase(); });
+$('#explode').oninput = e => { explode = parseFloat(e.target.value); applyExplode(); };
+$('#wiresBtn').onclick = () => { showWires = !showWires; $('#wiresBtn').classList.toggle('on', showWires); applyExplode(); };
+$('#wiresBtn').classList.toggle('on', showWires);
+
+const CENTER = new THREE.Vector3(0, 22, 28);
+const VIEWS = {
+  persp: [160, 150, 210], front: [0, 120, 280], side: [290, 60, 0], back: [-140, 120, -220],
+};
+function setView(v){
+  const [x,y,z] = VIEWS[v] || VIEWS.persp;
+  const f = camera.aspect < 1 ? Math.min(2.4, 1.1/camera.aspect) : 1;   // Hochformat: weiter weg, damit alles ins Bild passt
+  camera.position.set(CENTER.x+x*f, CENTER.y+y*f, CENTER.z+z*f);
+  controls.target.copy(CENTER); controls.update();
+}
+document.querySelectorAll('#views button[data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
+
+// Teileliste
+const tbody = $('#parts');
+for (const p of parts.values()){
+  const tr = document.createElement('tr'); tr.className = 'p'; tr.dataset.k = p.key;
+  tr.innerHTML = `<td class="vis"><input type="checkbox" checked title="ein-/ausblenden"></td><td><b>${p.name}</b><br>${p.dims}<br><span class="src">${p.src}</span></td>`;
+  const cb = tr.querySelector('input');
+  cb.onclick = e => e.stopPropagation();
+  cb.onchange = () => { p.hidden = !cb.checked; tr.classList.toggle('off', p.hidden); applyVisibility(); };
+  tr.onmouseenter = () => highlight(p.key); tr.onmouseleave = () => highlight(null);
+  tbody.appendChild(tr);
+}
+$('#info').innerHTML = `Außenmaße ${W} × ${D.toFixed(0)} × ${HB.toFixed(0)} mm (B × T × H hinten, vorn ${HF}) · Oberseite ${P.TT}° geneigt · Wand ${WALL} mm<br>Display links, Fenster 28 × 32,6 mm R ${P.WIN_R}, Deckwand am Display ${FRONT_T} mm, 4 × M2 × 4 · Knopf mittig daneben, Bohrung Ø ${P.HOLE_D} mm · Hauptplatine 5 × 7 waagrecht auf 6 Säulen · Boden mit 4 × M2 × 8`;
+
+// Hervorheben und Tooltip
+let hl = null;
+function highlight(key){
+  if (hl === key) return;
+  if (hl) for (const m of parts.get(hl).meshes) if (m.material.emissive) m.material.emissive.setHex(0);
+  hl = key;
+  if (hl) for (const m of parts.get(hl).meshes) if (m.material.emissive) m.material.emissive.setHex(0x553311);
+  document.querySelectorAll('tr.p').forEach(tr => tr.classList.toggle('hl', tr.dataset.k === key));
+}
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = $('#tip');
+renderer.domElement.addEventListener('pointermove', e => {
+  mouse.set(e.clientX/innerWidth*2-1, -e.clientY/innerHeight*2+1);
+  ray.setFromCamera(mouse, camera);
+  const pickable = [];
+  for (const p of parts.values()){
+    if ((p.key === 'case' || p.key === 'lid') && caseMode !== 'closed') continue;
+    pickable.push(...p.meshes.filter(m => m.parent.visible));
+  }
+  const hit = ray.intersectObjects(pickable, false)[0];
+  const key = hit ? hit.object.userData.part : null;
+  highlight(key);
+  if (key){ const p = parts.get(key); tip.style.display = 'block'; tip.style.left = (e.clientX+14)+'px'; tip.style.top = (e.clientY+14)+'px'; tip.innerHTML = `<b>${p.name}</b><br>${p.dims}`; }
+  else tip.style.display = 'none';
+});
+
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const mobile = matchMedia('(max-width:700px), (max-height:500px)');
+const ui = $('#ui');
+if (mobile.matches && params.get('menu') !== '1') ui.classList.add('closed');
+// Offenes Menü auf dem Handy: Bild nach oben verschieben, damit das Gehäuse über der Leiste sichtbar bleibt
+function frame(){
+  const open = mobile.matches && !ui.classList.contains('closed');
+  $('#menuBtn').textContent = (mobile.matches && open) ? '✕ Menü' : '☰ Menü';
+  if (open) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight*0.22, innerWidth, innerHeight); else camera.clearViewOffset();
+  dirty = true;
+}
+$('#menuBtn').onclick = () => { ui.classList.toggle('closed'); frame(); };
+$('#closeBtn').onclick = () => { ui.classList.add('closed'); frame(); };
+addEventListener('resize', frame);
+applyCase(); applyExplode(); setView(params.get('view') || 'persp');
+// Nur zeichnen, wenn sich etwas geändert hat (Maus, Tasten, Regler, Fenstergröße) oder die Kamera noch ausrollt.
+// Vorher lief die Schleife ständig mit 60 Bildern pro Sekunde samt weichen Schatten, auch wenn niemand etwas tat.
+let dirty = true;
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'input', 'change', 'click', 'keydown', 'resize'])
+  addEventListener(t, () => { dirty = true; }, {passive: true, capture: true});
+frame();
+(function loop(){ if (controls.update() || dirty) { dirty = false; renderer.render(scene, camera); } requestAnimationFrame(loop); })();
+window.__ready = true;
+</script>
+</body>
+</html>

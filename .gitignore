@@ -1,0 +1,26 @@
+# Persönliche Daten: App-Daten (Kalibrierung, Protokoll, Steckdosen-IP), Backups,
+# Tasmota-Konfiguration (enthält das WLAN-Passwort)
+data.json
+data.json.tmp
+kaffeemuehle-backup*.json
+*.dmp
+
+# Festes Entwicklungs-WLAN der Fernbedienung (siehe CLAUDE.md)
+wifi_secrets.h
+
+# Build-Ausgaben
+build/
+{sketch_path}/
+__pycache__/
+fernbedienung/gehaeuse/stl/testdrucke/
+fernbedienung/v2-entwurf/gehaeuse/stl/
+fernbedienung/v2-entwurf/platine/runs/
+
+# Hilfsdateien des v2-Entwurfs (Platzanalysen, Variantenvergleich)
+fernbedienung/v2-entwurf/gehaeuse/platinenraum*
+fernbedienung/v2-entwurf/gehaeuse/variante-schraeg.md
+fernbedienung/v2-entwurf/gehaeuse/boden-v2b.png
+
+# Lokales Archiv: alte Entwürfe, Arbeitsnotizen, eigene Fotos (nicht im Repo)
+_archiv/
+*.heic

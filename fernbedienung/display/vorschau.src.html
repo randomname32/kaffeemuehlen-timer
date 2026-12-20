@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernbedienung – Farbdisplay-Vorschau</title>
+<style>
+  :root { --bg:#1d1f23; --panel:#272a30; --line:#3a3e46; --text:#e7e9ee; --muted:#9aa1ad; --accent:#e0a458; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:1180px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  h2 { font-size:15px; margin:32px 0 12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
+  p.sub { margin:0 0 20px; color:var(--muted); }
+  .sim { display:grid; grid-template-columns:auto minmax(320px,1fr); gap:28px; align-items:start; }
+  @media (max-width:860px) { .sim { grid-template-columns:1fr; } }
+  .box { background:#33363c; border-radius:22px; padding:24px 28px; box-shadow:inset 0 1px 0 #4a4e56, 0 8px 24px #0006; display:flex; flex-direction:column; gap:22px; align-items:center; }
+  .bezel { background:#050506; padding:10px; border-radius:30px; }
+  canvas.tft { display:block; image-rendering:pixelated; }
+  .knob { width:110px; height:110px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #5a5f68, #2b2e33 70%); box-shadow:0 4px 10px #0008, inset 0 -3px 6px #0006; position:relative; cursor:grab; user-select:none; touch-action:none; }
+  .knob::after { content:""; position:absolute; left:50%; top:9px; width:4px; height:20px; margin-left:-2px; border-radius:2px; background:#e0a458; transform-origin:2px 46px; transform:rotate(var(--rot,0deg)); }
+  .knob.down { transform:scale(.96); }
+  .controls { display:flex; flex-direction:column; gap:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .row label { color:var(--muted); font-size:13px; width:100%; margin-bottom:-2px; }
+  button, select { font:inherit; font-size:14px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button:hover, select:hover { border-color:#596070; }
+  input[type=range] { width:140px; }
+  .hint { color:var(--muted); font-size:13px; }
+  .serial { font:12px/1.4 ui-monospace, monospace; color:#9fd29f; background:#111; border-radius:8px; padding:8px 10px; min-height:20px; white-space:pre-wrap; }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fill, minmax(262px, 1fr)); gap:18px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card .bezel { display:inline-block; padding:6px; border-radius:24px; }
+  .card h3 { margin:10px 0 2px; font-size:14px; }
+  .card p { margin:0; color:var(--muted); font-size:12.5px; }
+  .issues { background:#3a2f1f; border:1px solid #6b5230; border-radius:10px; padding:10px 16px; }
+  .issues li { margin:4px 0; }
+  code { font-size:12.5px; background:#0003; padding:1px 4px; border-radius:4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fernbedienung – Farbdisplay-Vorschau (1,69", 240 × 280)</h1>
+  <p class="sub">Gezeichnet mit genau den U8g2-Schriften, die die Firmware über LovyanGFX benutzt (Pixel für Pixel aus der Bibliothek exportiert),
+    und in den 65 536 Farben (RGB565) des Displays. Die runden Ecken schneiden ca. 20 px ab.
+    Das Layout steht im Abschnitt <code>LAYOUT</code> von <code>vorschau.src.html</code> und wird 1:1 in die Firmware übernommen.</p>
+
+  <section class="sim">
+    <div class="box">
+      <div class="bezel"><canvas id="main" class="tft"></canvas></div>
+      <div class="knob" id="knob" title="Drehen: Mausrad oder ← →. Drücken: Klick (lang halten = lang drücken)"></div>
+    </div>
+    <div class="controls">
+      <div class="row"><label>Drehen</label>
+        <button onclick="sim.turn(-1)">◀ links</button><button onclick="sim.turn(1)">rechts ▶</button>
+        <span class="hint">oder Mausrad über dem Knopf, Pfeiltasten</span></div>
+      <div class="row"><label>Drücken</label>
+        <button onclick="sim.press(200)">kurz</button><button onclick="sim.press(1200)">lang (1 s)</button><button onclick="sim.press(5000)">5 s halten</button>
+        <span class="hint">oder Knopf anklicken / Leertaste</span></div>
+      <div class="row"><label>Springen zu</label>
+        <select id="jump" onchange="sim.jump(this.value); this.value=''"></select></div>
+      <div class="row"><label>Größe</label>
+        <select id="size" onchange="setLook()">
+          <option value="2">groß (2×)</option><option value="3">sehr groß (3×)</option><option value="real">echte Größe (28 × 33 mm)</option>
+        </select>
+        <label style="width:auto;margin:0"><input type="checkbox" id="safe" onchange="setLook()"> Eckenbereich zeigen</label></div>
+      <div class="row"><label>Akku</label>
+        <input type="range" id="bat" min="-1" max="100" value="80" oninput="setBattery(+this.value)">
+        <span class="hint" id="batv">80 %</span></div>
+      <div class="row"><label>Seriell</label><div class="serial" id="serial" style="flex:1"></div></div>
+      <div class="row hint">Drehen = Presets blättern (Manuell ist der letzte Eintrag), kurz = mahlen. Bei Manuell: kurz = einstellen
+        (Drehen ändert den Wert, Drücken = nächste Zeile, bei „Mahlen“ = mahlen, lang = zurück). Während des Mahlens: Drücken = Stopp. 5 s halten = Einrichtung.</div>
+    </div>
+  </section>
+
+  <h2>Auffällig</h2>
+  <ul class="issues" id="issues"></ul>
+
+  <h2>Alle Anzeigen</h2>
+  <div class="gallery" id="gallery"></div>
+</main>
+
+<script>
+// ============================================================== Schriften und Symbole
+// Schrift pro Zeichen: [dx, glyph_width, x_offset, bx, by, w, Zeilen-Hex]. bx/by relativ zu Cursor/Grundlinie.
+const FONTS = /*FONTS*/null;
+const ICONS = /*ICONS*/null;
+const $ = id => document.getElementById(id);
+const W = 240, H = 280, CORNER = 20;
+
+// Farben wie in der Firmware (RGB565)
+const rgb565 = (r, g, b) => ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+const C = {
+  BG: rgb565(18, 20, 24), CARD: rgb565(34, 38, 46), CARD_SEL: rgb565(60, 46, 28),
+  FG: rgb565(240, 238, 233), MUTED: rgb565(140, 146, 156), DIM: rgb565(52, 56, 64),
+  ACCENT: rgb565(224, 164, 88), OK: rgb565(94, 194, 106), WARN: rgb565(240, 180, 60), ERR: rgb565(226, 82, 70),
+};
+function to24(c) { const r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31; return [(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)]; }
+
+// ============================================================== Mini-LovyanGFX (gleiche Aufrufe wie in der Firmware)
+const missing = new Set(), clipped = new Set(), cornerHits = new Set();
+function inCut(x, y) {            // Pixel liegt in einer abgeschnittenen Ecke
+  const cx = x < CORNER ? CORNER : x >= W - CORNER ? W - 1 - CORNER : x;
+  const cy = y < CORNER ? CORNER : y >= H - CORNER ? H - 1 - CORNER : y;
+  return (x - cx) ** 2 + (y - cy) ** 2 > CORNER * CORNER;
+}
+class Tft {
+  constructor() { this.buf = new Uint16Array(W * H); this.font = null; this.bg = 0; this.ctx = ''; }
+  px(x, y, c) {
+    if (x < 0 || x >= W || y < 0 || y >= H) return;
+    if (c !== this.bg && inCut(x, y)) cornerHits.add(this.ctx || 'Grafik');
+    this.buf[y * W + x] = c;
+  }
+  fillScreen(c) { this.buf.fill(c); this.bg = c; }
+  fillRect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.px(x + i, y + j, c); }
+  inRR(px, py, x, y, w, h, r) {
+    const cx = Math.min(Math.max(px, x + r), x + w - 1 - r), cy = Math.min(Math.max(py, y + r), y + h - 1 - r);
+    return (px - cx) ** 2 + (py - cy) ** 2 <= r * r + r;
+  }
+  fillRoundRect(x, y, w, h, r, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (this.inRR(x + i, y + j, x, y, w, h, r)) this.px(x + i, y + j, c); }
+  drawRoundRect(x, y, w, h, r, c, t = 1) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++)
+      if (this.inRR(x + i, y + j, x, y, w, h, r) && !this.inRR(x + i, y + j, x + t, y + t, w - 2 * t, h - 2 * t, Math.max(0, r - t))) this.px(x + i, y + j, c);
+  }
+  fillCircle(x, y, r, c) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r) this.px(x + i, y + j, c); }
+  // wie LovyanGFX fillArc: Winkel in Grad, 0 = rechts, im Uhrzeigersinn
+  fillArc(x, y, r0, r1, a0, a1, c) {
+    const ri = Math.min(r0, r1), ro = Math.max(r0, r1);
+    for (let j = -ro; j <= ro; j++) for (let i = -ro; i <= ro; i++) {
+      const d2 = i * i + j * j;
+      if (d2 > ro * ro + ro || d2 < ri * ri - ri) continue;
+      let a = Math.atan2(j, i) * 180 / Math.PI;
+      let s = a0, e = a1; while (a < s) a += 360; while (a - 360 >= s) a -= 360;
+      if (a <= e) this.px(x + i, y + j, c);
+    }
+  }
+  // wie LovyanGFX drawWideLine: Linie mit runden Enden, Radius r
+  drawWideLine(x0, y0, x1, y1, r, c) {
+    const minX = Math.floor(Math.min(x0, x1) - r), maxX = Math.ceil(Math.max(x0, x1) + r);
+    const minY = Math.floor(Math.min(y0, y1) - r), maxY = Math.ceil(Math.max(y0, y1) + r);
+    const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L2));
+      if ((x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2 <= r * r) this.px(x, y, c);
+    }
+  }
+  setFont(name) { this.font = FONTS[name]; this.fontName = name; if (!this.font) throw new Error('Schrift fehlt: ' + name); }
+  // wie u8g2_GetUTF8Width: Summe der dx, beim letzten Zeichen die echte Breite
+  textWidth(str) {
+    let w = 0, last = null;
+    for (const ch of String(str)) { const g = this.font.g[ch.codePointAt(0)]; if (g) { w += g[0]; last = g; } }
+    if (last && last[1]) w = w - last[0] + last[1] + last[2];
+    return w;
+  }
+  // Text mit Grundlinie bei y (datum baseline_left)
+  drawString(str, x, y, c) {
+    const x0 = x;
+    for (const ch of String(str)) {
+      const code = ch.codePointAt(0), g = this.font.g[code];
+      if (!g) { missing.add(ch); continue; }
+      if (g.length > 3) {
+        const [, , , bx, by, w, rows] = g;
+        rows.split('.').forEach((hex, r) => {
+          const v = BigInt('0x' + hex);
+          for (let i = 0; i < w; i++) if ((v >> BigInt(w - 1 - i)) & 1n) this.px(x + bx + i, y + by + r, c);
+        });
+      }
+      x += g[0];
+    }
+    if (x0 < 0 || x > W) clipped.add(`„${str}“ (${this.ctx || this.fontName})`);
+    return x - x0;
+  }
+  drawIcon(key, x, y, scale, c) {
+    const ic = ICONS[key]; if (!ic) return;
+    ic.rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') this.fillRect(x + i * scale, y + j * scale, scale, scale, c); });
+  }
+}
+
+// ============================================================== Beispieldaten (wie in vorschau.src.html)
+const PROFILES = [
+  {name: 'Filtermaschine', grind: '25', gpc: 6.3, a: 0.059, b: 1.1776},
+  {name: 'French Press', grind: '34', gpc: 7.5, a: 0.3, b: 1.45},
+  {name: 'Espresso', grind: '8', gpc: 9, a: 0.4, b: 0.85},
+  {name: 'Kaltbrüh', grind: '38', gpc: 10, a: 0, b: 0},
+];
+const PRESETS = [
+  {name: 'Volle French-Press', icon: 'frenchpress', profile: 1, cups: 8},
+  {name: '3 Tassen Filterkaffee', icon: 'filter', profile: 0, cups: 3},
+  {name: 'Großer Becher', icon: 'tasse', profile: 0, cups: 2},
+  {name: 'Espresso doppelt', icon: 'espresso', profile: 2, cups: 2},
+  {name: 'Handfilter 1 Tasse', icon: 'handfilter', profile: 0, cups: 1},
+];
+const fmt1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+function secondsFor(p, n) { return p.b > 0 ? Math.round((n * p.gpc - p.a) / p.b * 10) / 10 : -1; }
+function baseState(over = {}) {
+  return Object.assign({mode: 'connect', profiles: PROFILES, presets: PRESETS, idx: 0,
+    man: {profile: 0, cups: 2}, field: 0, battery: 80, lock: 0, left: 0, runSecs: 0, runGrams: 0, runName: '', errorText: ''}, over);
+}
+
+// ============================================================== LAYOUT – hier wird iteriert
+function center(t, y, text, c) { return t.drawString(text, Math.trunc((W - t.textWidth(text)) / 2), y, c); }
+function wrap(t, text, maxW) {
+  const lines = []; let cur = '';
+  for (const word of String(text).split(' ')) {
+    const s = cur ? cur + ' ' + word : word;
+    if (t.textWidth(s) <= maxW || !cur) cur = s; else { lines.push(cur); cur = word; }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function fit(t, text, maxW) {
+  if (t.textWidth(text) <= maxW) return text;
+  while (text.length > 1 && t.textWidth(text + '..') > maxW) text = text.slice(0, -1);
+  return text.trimEnd() + '..';
+}
+// größte Schrift aus der Liste, in der der Text höchstens maxW breit ist
+function fitFont(t, fonts, text, maxW) {
+  for (const f of fonts) { t.setFont(f); if (t.textWidth(text) <= maxW) return f; }
+  return fonts[fonts.length - 1];
+}
+// Kopfzeile: links ein kurzer Text, rechts das Akku-Symbol
+function drawTop(t, st, left) {
+  if (left) { t.setFont('fur11_tf'); t.ctx = 'Kopfzeile'; t.drawString(left, 26, 28, C.MUTED); }
+  if (st.battery < 0) return;
+  t.ctx = 'Akku';
+  const col = st.battery < 15 ? C.ERR : st.battery < 30 ? C.WARN : C.OK;
+  t.drawRoundRect(188, 17, 24, 12, 3, C.MUTED);
+  t.fillRect(212, 20, 3, 6, C.MUTED);
+  t.fillRect(190, 19, Math.max(1, Math.round(20 * st.battery / 100)), 8, col);
+}
+function presetValues(p, cups) {
+  const g = cups * p.gpc, s = secondsFor(p, cups);
+  return {g, s, text: fmt1(g) + ' g' + (s > 0 ? ' · ' + fmt1(s) + ' s' : '')};
+}
+// Listeneintrag: großes Symbol, Name, Profil, Werte, Positionspunkte
+function drawItem(t, st) {
+  t.fillScreen(C.BG);
+  const n = st.presets.length + 1, isMan = st.idx >= st.presets.length;
+  const pr = isMan ? null : st.presets[st.idx];
+  const prof = st.profiles[isMan ? st.man.profile : pr.profile];
+  const cups = isMan ? st.man.cups : pr.cups;
+  const v = presetValues(prof, cups);
+  drawTop(t, st, isMan ? 'Drücken = einstellen' : (st.idx + 1) + ' / ' + n);
+  t.ctx = 'Symbol'; t.drawIcon(isMan ? 'manuell' : pr.icon, 120 - 36, 42, 3, C.ACCENT);
+  t.setFont('fub20_tf'); t.ctx = 'Name';
+  const lines = wrap(t, isMan ? 'Manuell' : pr.name, 212).slice(0, 2).map(l => fit(t, l, 212));
+  // Manuell: Name, Profil, Tassen. Preset: Name (1–2 Zeilen), Profil
+  if (isMan) {
+    center(t, 148, lines[0], C.FG);
+    t.setFont('fur14_tf'); t.ctx = 'Profil'; center(t, 174, fit(t, prof.name, 212), C.FG);
+    t.ctx = 'Mahlgrad'; center(t, 204, fit(t, 'Mahlgrad ' + prof.grind + ' · ' + cups + (cups === 1 ? ' Tasse' : ' Tassen'), 212), C.MUTED);
+  } else {
+    if (lines.length === 1) center(t, 160, lines[0], C.FG);
+    else { center(t, 148, lines[0], C.FG); center(t, 174, lines[1], C.FG); }
+    t.setFont('fur14_tf'); t.ctx = 'Mahlgrad'; center(t, 204, 'Mahlgrad ' + prof.grind, C.MUTED);
+  }
+  // Werte: ohne Kalibrierung keine Sekunden, dafür der Hinweis
+  const valTxt = v.s > 0 ? v.text : fmt1(v.g) + ' g · nicht kalibriert';
+  fitFont(t, ['fub20_tf', 'fub17_tf', 'fub14_tf'], valTxt, 212); t.ctx = 'Werte';
+  center(t, 234, fit(t, valTxt, 212), v.s > 0 ? C.ACCENT : C.WARN);
+  if (st.lock > 0) { t.setFont('fur11_tf'); t.ctx = 'Fußzeile'; center(t, 266, 'Kurz warten ...', C.WARN); return; }
+  t.ctx = 'Punkte';
+  const step = n > 8 ? 12 : 16, x0 = 120 - Math.trunc((n - 1) * step / 2);
+  for (let i = 0; i < n; i++) i === st.idx ? t.fillCircle(x0 + i * step, 261, 4, C.ACCENT) : t.fillCircle(x0 + i * step, 261, 3, C.DIM);
+}
+// Manuell einstellen: zwei Karten und ein Knopf, die gewählte Zeile ist hervorgehoben
+function drawEdit(t, st) {
+  t.fillScreen(C.BG);
+  const p = st.profiles[st.man.profile], v = presetValues(p, st.man.cups);
+  drawTop(t, st, 'Manuell einstellen');
+  const cards = [['Profil', p.name, 'Mahlgrad ' + p.grind], ['Tassen', st.man.cups + (st.man.cups === 1 ? ' Tasse' : ' Tassen'), '']];
+  cards.forEach(([label, val, right], i) => {
+    const y = 42 + i * 66, sel = st.field === i;
+    t.ctx = 'Karte';
+    t.fillRoundRect(16, y, 208, 58, 10, sel ? C.CARD_SEL : C.CARD);
+    if (sel) t.drawRoundRect(16, y, 208, 58, 10, C.ACCENT, 2);
+    t.setFont('fur11_tf'); t.drawString(label, 30, y + 21, sel ? C.ACCENT : C.MUTED);
+    if (right) t.drawString(right, 210 - t.textWidth(right), y + 21, C.MUTED);
+    t.setFont('fub17_tf'); t.ctx = 'Kartenwert'; t.drawString(fit(t, val, 180), 30, y + 46, C.FG);
+  });
+  const y = 174, sel = st.field === 2;
+  t.ctx = 'Knopf';
+  t.fillRoundRect(16, y, 208, 44, 22, sel ? C.ACCENT : C.CARD);
+  t.setFont('fub17_tf'); center(t, y + 29, 'Mahlen', sel ? C.BG : C.FG);
+  t.setFont('fub14_tf'); t.ctx = 'Werte'; center(t, 244, v.s > 0 ? v.text : fmt1(v.g) + ' g · nicht kalibriert', v.s > 0 ? C.ACCENT : C.WARN);
+  t.setFont('fur11_tf'); t.ctx = 'Fußzeile'; center(t, 267, 'lang drücken = zurück', C.MUTED);
+}
+// Ring mit Inhalt: Countdown, Stopp, Fertig, Hand-Modus
+const RX = 120, RY = 140, RO = 84, RI = 70;
+function ringScreen(t, st, title, ringCol, progress) {
+  t.fillScreen(C.BG);
+  drawTop(t, st, '');
+  if (title) { t.setFont('fub14_tf'); t.ctx = 'Titel'; center(t, 34, fit(t, title, 128), C.FG); }
+  t.ctx = 'Ring';
+  t.fillArc(RX, RY, RO, RI, 0, 360, C.DIM);
+  if (progress > 0) t.fillArc(RX, RY, RO, RI, -90, -90 + 360 * Math.min(1, progress), ringCol);
+}
+function drawRun(t, st) {
+  const frac = st.runSecs > 0 ? 1 - st.left / st.runSecs : 0;
+  ringScreen(t, st, st.runName, C.ACCENT, frac);
+  t.setFont('logisoso46_tf'); t.ctx = 'Sekunden'; center(t, RY + 20, fmt1(st.left), C.FG);
+  t.setFont('fur14_tf'); t.ctx = 'Einheit'; center(t, RY + 44, 'Sekunden', C.MUTED);
+  t.setFont('fub20_tf'); t.ctx = 'Gramm'; center(t, 250, fmt1(st.runGrams) + ' g', C.ACCENT);
+  t.setFont('fur11_tf'); t.ctx = 'Fußzeile'; center(t, 271, 'Drücken = Stopp', C.MUTED);
+}
+function drawStop(t, st) {
+  ringScreen(t, st, st.runName, C.ERR, 1);
+  t.setFont('fub25_tf'); t.ctx = 'STOPP'; center(t, RY + 10, 'STOPP', C.ERR);
+  t.setFont('fub17_tf'); t.ctx = 'Zeile'; center(t, 250, 'abgebrochen', C.FG);
+}
+function drawDone(t, st) {
+  ringScreen(t, st, '', C.OK, 1);
+  t.ctx = 'Haken';
+  t.drawWideLine(RX - 30, RY + 2, RX - 8, RY + 24, 6, C.OK);
+  t.drawWideLine(RX - 8, RY + 24, RX + 32, RY - 20, 6, C.OK);
+  t.setFont('fub20_tf'); t.ctx = 'Fertig'; center(t, 250, 'Fertig · ' + fmt1(st.runGrams) + ' g', C.FG);
+  t.setFont('fur11_tf'); t.ctx = 'Fußzeile'; center(t, 271, 'Guten Appetit', C.MUTED);
+}
+function drawHand(t, st) {
+  ringScreen(t, st, 'Steckdose', C.WARN, 1);
+  t.ctx = 'Symbol'; t.drawIcon('manuell', RX - 36, RY - 36, 3, C.WARN);
+  t.setFont('fub20_tf'); t.ctx = 'Zeile'; center(t, 250, 'Von Hand an', C.FG);
+  t.setFont('fur11_tf'); t.ctx = 'Fußzeile'; center(t, 271, 'Drücken = Steckdose aus', C.MUTED);
+}
+function drawConnect(t, st) {
+  t.fillScreen(C.BG); drawTop(t, st, '');
+  t.ctx = 'Symbol'; t.drawIcon('bohne', 120 - 60, 50, 5, C.ACCENT);
+  t.setFont('fur17_tf'); t.ctx = 'Zeile'; center(t, 222, 'Verbinde ...', C.MUTED);
+}
+function drawError(t, st) {
+  t.fillScreen(C.BG); drawTop(t, st, '');
+  t.setFont('fub17_tf'); t.ctx = 'Titel'; center(t, 36, 'Fehler', C.ERR);
+  t.ctx = 'Symbol'; t.fillCircle(120, 92, 32, C.ERR);
+  t.setFont('logisoso38_tf'); center(t, 111, '!', C.BG);
+  t.setFont('fur14_tf'); t.ctx = 'Fehlertext';
+  wrap(t, st.errorText, 204).slice(0, 4).forEach((l, i) => center(t, 160 + i * 22, fit(t, l, 204), C.FG));
+  t.setFont('fur11_tf'); t.ctx = 'Fußzeile'; center(t, 267, 'Drücken = nochmal', C.MUTED);
+}
+function drawSetup(t, st) {
+  t.fillScreen(C.BG); drawTop(t, st, '');
+  t.setFont('fub17_tf'); t.ctx = 'Titel'; center(t, 36, 'Einrichtung', C.FG);
+  t.setFont('fur14_tf'); t.ctx = 'Zeile'; center(t, 80, 'Mit dem Handy ins WLAN', C.MUTED);
+  t.ctx = 'Karte'; t.fillRoundRect(16, 94, 208, 44, 10, C.CARD);
+  fitFont(t, ['fub14_tf', 'fub11_tf'], 'Kaffeemuehle-Fernbedienung', 196); t.ctx = 'WLAN-Name'; center(t, 121, 'Kaffeemuehle-Fernbedienung', C.ACCENT);
+  t.setFont('fur14_tf'); t.ctx = 'Zeile'; center(t, 176, 'dann im Browser öffnen:', C.MUTED);
+  t.setFont('fub20_tf'); t.ctx = 'Adresse'; center(t, 206, '192.168.4.1', C.FG);
+  t.setFont('fur11_tf'); t.ctx = 'Fußzeile'; center(t, 267, 'Drücken = abbrechen', C.MUTED);
+}
+function drawEmpty(t, st) {
+  t.fillScreen(C.BG); drawTop(t, st, '');
+  t.ctx = 'Symbol'; t.drawIcon('bohne', 120 - 48, 50, 4, C.DIM);
+  t.setFont('fub17_tf'); t.ctx = 'Zeile'; center(t, 186, 'Noch nichts angelegt', C.FG);
+  t.setFont('fur14_tf'); center(t, 212, 'In der App einrichten', C.MUTED);
+}
+const SCREENS = {
+  connect: (t, st) => { drawConnect(t, st); return '[Kaffeemühle] Verbinde ...'; },
+  ready: (t, st) => {
+    if (!st.presets.length && !st.profiles.length) { drawEmpty(t, st); return '[Kaffeemühle] leer'; }
+    drawItem(t, st);
+    const isMan = st.idx >= st.presets.length;
+    return isMan ? `[Manuell] ${st.profiles[st.man.profile].name} x ${st.man.cups}` : `[${st.presets[st.idx].name}]`;
+  },
+  edit: (t, st) => { drawEdit(t, st); return `[Manuell einstellen] Feld ${st.field}`; },
+  run: (t, st) => { drawRun(t, st); return `[Mahlt] ${fmt1(st.left)} s`; },
+  stop: (t, st) => { drawStop(t, st); return '[STOPP]'; },
+  done: (t, st) => { drawDone(t, st); return '[Fertig]'; },
+  hand: (t, st) => { drawHand(t, st); return '[Hand]'; },
+  error: (t, st) => { drawError(t, st); return '[Fehler] ' + st.errorText; },
+  setup: (t, st) => { drawSetup(t, st); return '[Einrichtung]'; },
+};
+function draw(t, st) { const f = SCREENS[st.mode]; if (!f) { t.fillScreen(0); return null; } return f(t, st); }
+
+const EXAMPLES = [
+  ['Verbinden', 'Nach dem Aufwachen, ca. 1–2 s', {mode: 'connect'}],
+  ['Preset: French Press', 'Drehen = blättern, kurz drücken = mahlen', {mode: 'ready', idx: 0}],
+  ['Preset: Filterkaffee', 'Name in zwei Zeilen', {mode: 'ready', idx: 1}],
+  ['Preset, ohne Akku', 'Prototyp am USB', {mode: 'ready', idx: 2, battery: -1}],
+  ['Preset, Akku fast leer', '', {mode: 'ready', idx: 3, battery: 9}],
+  ['Manuell', 'Letzter Eintrag. Drücken = einstellen', {mode: 'ready', idx: 5}],
+  ['Manuell einstellen: Profil', 'Drehen = Profil, drücken = weiter', {mode: 'edit', idx: 5, field: 0}],
+  ['Manuell einstellen: Tassen', 'Drehen = Tassen', {mode: 'edit', idx: 5, field: 1}],
+  ['Manuell einstellen: Mahlen', 'Drücken = mahlen, lang = zurück zur Liste', {mode: 'edit', idx: 5, field: 2}],
+  ['Manuell, nicht kalibriert', '', {mode: 'ready', idx: 5, man: {profile: 3, cups: 2}}],
+  ['Gesperrt nach dem Mahlen', 'Steckdose wartet kurz', {mode: 'ready', idx: 1, lock: 3}],
+  ['Mahlt', 'Countdown im Ring', {mode: 'run', left: 6.2, runSecs: 16, runGrams: 18.9, runName: '3 Tassen Filterkaffee'}],
+  ['STOPP', 'Drücken während des Mahlens', {mode: 'stop', runName: '3 Tassen Filterkaffee'}],
+  ['Fertig', '4 s, dann wieder die Liste', {mode: 'done', runGrams: 18.9}],
+  ['Hand-Modus', 'Steckdose am Knopf eingeschaltet', {mode: 'hand'}],
+  ['Fehler: WLAN', '', {mode: 'error', errorText: 'WLAN "wlan" nicht erreichbar'}],
+  ['Fehler: Steckdose', '', {mode: 'error', errorText: 'Steckdose nicht gefunden (kaffeemuehle.local)'}],
+  ['Einrichtung', '5 s halten', {mode: 'setup'}],
+  ['Leer', 'Noch keine Profile', {mode: 'ready', profiles: [], presets: []}],
+];
+
+// ============================================================== Darstellung
+let look = {scale: 2, real: false, safe: false};
+function paint(canvas, t, scale) {
+  canvas.width = W * scale; canvas.height = H * scale;
+  const c = canvas.getContext('2d');
+  const img = c.createImageData(W * scale, H * scale), d = img.data;
+  for (let y = 0; y < H * scale; y++) for (let x = 0; x < W * scale; x++) {
+    const sx = Math.trunc(x / scale), sy = Math.trunc(y / scale), o = (y * W * scale + x) * 4;
+    let rgb = to24(t.buf[sy * W + sx]);
+    if (inCut(sx, sy)) rgb = look.safe ? [rgb[0] * .4 + 90, rgb[1] * .4, rgb[2] * .4] : [5, 5, 6];
+    d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+}
+function setLook() {
+  const v = $('size').value, cv = $('main');
+  look.safe = $('safe').checked;
+  if (v === 'real') { look.scale = 2; cv.style.width = '27.97mm'; cv.style.height = '32.63mm'; }
+  else { look.scale = +v; cv.style.width = cv.style.height = ''; }
+  sim.redraw(); renderGallery();
+}
+function setBattery(v) {
+  sim.battery = v; $('bat').value = v;
+  $('batv').textContent = v < 0 ? 'kein Akku (Prototyp)' : v + ' %';
+  sim.redraw();
+}
+
+// ============================================================== Simulator (Bedienlogik wie loop() in fernbedienung.ino)
+const sim = {
+  st: baseState(), battery: 80, idleAt: Date.now(), timer: null, lastSerial: '', rot: 0,
+  t: new Tft(),
+  reset() { clearInterval(this.timer); this.st = baseState({battery: this.battery}); this.wake(); },
+  redraw() {
+    this.st.battery = this.battery;
+    const line = draw(this.t, this.st) || 'Schlafe ...';
+    paint($('main'), this.t, look.scale);
+    if (line !== this.lastSerial) { this.lastSerial = line; const s = $('serial'); s.textContent = (line + '\n' + s.textContent).split('\n').slice(0, 6).join('\n'); }
+  },
+  wake() { this.st.mode = 'connect'; this.redraw(); setTimeout(() => { if (this.st.mode === 'connect') { this.st.mode = 'ready'; this.redraw(); } }, 1200); },
+  input() { this.idleAt = Date.now(); },
+  turn(d) {
+    this.input();
+    const st = this.st;
+    this.rot += d * 18; $('knob').style.setProperty('--rot', this.rot + 'deg');
+    if (st.mode === 'sleep') return;
+    if (st.mode === 'ready') { const n = st.presets.length + 1; st.idx = (st.idx + d + n) % n; }
+    else if (st.mode === 'edit') {
+      if (st.field === 0) st.man.profile = (st.man.profile + d + st.profiles.length) % st.profiles.length;
+      if (st.field === 1) st.man.cups = Math.min(8, Math.max(1, st.man.cups + d));
+    }
+    this.redraw();
+  },
+  press(ms) {
+    const st = this.st, was = st.mode, long = ms >= 800;
+    this.input();
+    if (was === 'sleep') return this.wake();
+    if (ms >= 5000 && was !== 'run') { st.mode = 'setup'; return this.redraw(); }
+    if (was === 'setup') { if (!long) { st.mode = 'sleep'; this.redraw(); } return; }
+    if (was === 'run') { clearInterval(this.timer); st.mode = 'stop'; this.redraw(); setTimeout(() => { st.mode = 'ready'; this.redraw(); }, 1200); return; }
+    if (was === 'done' || was === 'stop') st.mode = 'ready';
+    else if (was === 'hand' && !long) st.mode = 'ready';
+    else if (was === 'error' && !long) { st.mode = 'connect'; this.redraw(); setTimeout(() => { st.mode = 'ready'; this.redraw(); }, 1000); return; }
+    else if (was === 'edit') {
+      if (long) { st.mode = 'ready'; st.field = 0; }
+      else if (st.field < 2) st.field++;
+      else if (st.lock <= 0) { st.field = 0; return this.start(st.profiles[st.man.profile], st.man.cups, 'Manuell'); }
+    } else if (was === 'ready') {
+      const isMan = st.idx >= st.presets.length;
+      if (!long && isMan) { st.mode = 'edit'; st.field = 0; }
+      else if (!long && st.lock <= 0) { const p = st.presets[st.idx]; return this.start(st.profiles[p.profile], p.cups, p.name); }
+    }
+    this.redraw();
+  },
+  start(p, cups, name) {
+    const st = this.st, s = secondsFor(p, cups);
+    if (s <= 0) { st.mode = 'error'; st.errorText = 'Dieser Mahlgrad ist noch nicht kalibriert.'; return this.redraw(); }
+    Object.assign(st, {mode: 'run', runSecs: s, runGrams: cups * p.gpc, left: s, runName: name});
+    const t0 = Date.now();
+    clearInterval(this.timer);
+    this.timer = setInterval(() => {
+      st.left = Math.max(0, s - (Date.now() - t0) / 1000);
+      this.input();
+      if (st.left <= 0) { clearInterval(this.timer); st.mode = 'done'; setTimeout(() => { if (st.mode === 'done') { st.mode = 'ready'; this.redraw(); } }, 4000); }
+      this.redraw();
+    }, 100);
+    this.redraw();
+  },
+  jump(i) {
+    if (i === '') return;
+    const ex = EXAMPLES[+i];
+    clearInterval(this.timer);
+    this.st = baseState(JSON.parse(JSON.stringify(ex[2])));
+    if (ex[2].battery !== undefined) setBattery(ex[2].battery); else this.st.battery = this.battery;
+    this.input(); this.redraw();
+  },
+};
+setInterval(() => { if (sim.st.mode !== 'sleep' && sim.st.mode !== 'run' && Date.now() - sim.idleAt > 20000) { sim.st.mode = 'sleep'; sim.redraw(); } }, 500);
+
+const knob = $('knob');
+knob.addEventListener('wheel', e => { e.preventDefault(); sim.turn(e.deltaY > 0 ? 1 : -1); }, {passive: false});
+let downAt = 0, holdTimer = null;
+knob.addEventListener('pointerdown', () => { downAt = Date.now(); knob.classList.add('down'); holdTimer = setTimeout(() => { sim.press(5000); downAt = 0; }, 5000); });
+addEventListener('pointerup', () => { knob.classList.remove('down'); clearTimeout(holdTimer); if (downAt) { sim.press(Date.now() - downAt); downAt = 0; } });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') sim.turn(1);
+  if (e.key === 'ArrowLeft') sim.turn(-1);
+  if (e.key === ' ' && !e.repeat) { e.preventDefault(); downAt = Date.now(); }
+});
+addEventListener('keyup', e => { if (e.key === ' ' && downAt) { sim.press(Date.now() - downAt); downAt = 0; } });
+
+// ============================================================== Übersicht + Prüfungen
+function renderGallery() {
+  const g = $('gallery'); g.innerHTML = '';
+  EXAMPLES.forEach(([title, desc, s]) => {
+    const st = baseState(JSON.parse(JSON.stringify(s)));
+    const t = new Tft(); draw(t, st);
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = `<div class="bezel"><canvas class="tft"></canvas></div><h3>${title}</h3><p>${desc}</p>`;
+    g.appendChild(card);
+    paint(card.querySelector('canvas'), t, 1);
+  });
+}
+function checkIssues() {
+  missing.clear(); clipped.clear(); cornerHits.clear();
+  EXAMPLES.forEach(([, , s]) => { const t = new Tft(); draw(t, baseState(JSON.parse(JSON.stringify(s)))); });
+  const list = [];
+  if (missing.size) list.push(`Zeichen fehlen in der Schrift und bleiben leer: ${[...missing].map(c => `„${c}“ (U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')})`).join(', ')}.`);
+  if (clipped.size) list.push('Zu breit für 240 px, wird abgeschnitten: ' + [...clipped].join('; '));
+  if (cornerHits.size) list.push('Ragt in die abgerundeten Ecken (dort unsichtbar): ' + [...cornerHits].join(', '));
+  $('issues').innerHTML = list.length ? list.map(x => `<li>${x}</li>`).join('') : '<li>Keine Auffälligkeiten: alle Zeichen vorhanden, nichts abgeschnitten, nichts in den Ecken.</li>';
+}
+
+const j = $('jump'); j.innerHTML = '<option value="">Zustand wählen …</option>';
+EXAMPLES.forEach(([title], i) => { const op = document.createElement('option'); op.value = i; op.textContent = title; j.appendChild(op); });
+checkIssues();
+sim.reset();
+setLook();
+if (location.hash.startsWith('#ex=')) sim.jump(location.hash.slice(4));
+</script>
+</body>
+</html>
